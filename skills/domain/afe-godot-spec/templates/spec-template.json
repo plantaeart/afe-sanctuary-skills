@@ -1,0 +1,98 @@
+{
+	"specCode": { "prefix": "S-GOD", "minDigits": 3 },
+	"types": {
+		"GAME": {
+			"dir": "game",
+			"description": "The game as a whole: vision, scope, core loop, win and lose conditions, project-wide settings."
+		},
+		"MECH": {
+			"dir": "mech",
+			"description": "Mechanics and systems: player control, physics rules, combat, inventory, dialogue, procedural generation."
+		},
+		"LVL": {
+			"dir": "lvl",
+			"description": "Levels and world: layout rules, progression, spawning, difficulty, checkpoints."
+		},
+		"UI": {
+			"dir": "ui",
+			"description": "Interface: HUD, menus, prompts, localization."
+		},
+		"ART": {
+			"dir": "art",
+			"description": "Art and presentation: sprites and their animations, tilesets, palettes, effects, shaders, camera."
+		},
+		"AUD": {
+			"dir": "aud",
+			"description": "Audio: music, sound effects, buses and mixing."
+		},
+		"DATA": {
+			"dir": "data",
+			"description": "Data and persistence: save and load, settings, input mapping, internal file formats."
+		},
+		"BUILD": {
+			"dir": "build",
+			"description": "Deliverables: exports, builds, performance budgets, platform targets, releases."
+		}
+	},
+	"statuses": {
+		"draft": { "next": ["approved", "removed"] },
+		"approved": { "next": ["draft", "implemented", "removed"], "coverage": true },
+		"implemented": {
+			"next": ["approved", "deprecated", "removed"],
+			"coverage": true,
+			"testsExist": true
+		},
+		"deprecated": { "next": ["implemented", "removed"], "coverage": true, "testsExist": true },
+		"removed": { "next": [], "tombstone": true }
+	},
+	"testCode": {
+		"prefix": "T-GOD",
+		"minDigits": 3,
+		"kinds": {
+			"UNIT": {
+				"description": "a script or resource tested alone, no scene in the tree",
+				"roots": ["test/unit"],
+				"suffix": ".gd"
+			},
+			"SCENE": {
+				"description": "a scene instantiated and its nodes driven",
+				"roots": ["test/scene"],
+				"suffix": ".gd"
+			},
+			"E2E": {
+				"description": "the game as the player gets it: the main scene, assertions on its state",
+				"roots": ["test/e2e"],
+				"suffix": ".gd"
+			}
+		}
+	},
+	"risk": { "levels": ["critical", "high", "normal"] },
+	"sections": [
+		{ "id": "intent", "heading": "Intent", "required": true, "kind": "text" },
+		{ "id": "rules", "heading": "Rules", "required": true, "kind": "items", "prefix": "R" },
+		{
+			"id": "invariants",
+			"heading": "Invariants",
+			"required": false,
+			"kind": "items",
+			"prefix": "I"
+		},
+		{
+			"id": "acceptance",
+			"heading": "Acceptance",
+			"required": true,
+			"kind": "items",
+			"prefix": "A"
+		},
+		{
+			"id": "decisions",
+			"heading": "Decisions",
+			"required": false,
+			"kind": "items",
+			"prefix": "D"
+		},
+		{ "id": "errors", "heading": "Errors", "required": false, "kind": "list" },
+		{ "id": "outOfScope", "heading": "Out of scope", "required": false, "kind": "list" }
+	],
+	"frontmatter": { "titleMax": 80, "summaryMax": 140 }
+}

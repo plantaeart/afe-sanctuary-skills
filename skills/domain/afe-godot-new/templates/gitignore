@@ -1,0 +1,2 @@
+# Godot 4 rebuilds this cache on import (the editor, or `godot --headless --import`).
+.godot/

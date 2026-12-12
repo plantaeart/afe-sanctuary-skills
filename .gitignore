@@ -1,0 +1,8 @@
+node_modules/
+.direnv/
+.venv/
+__pycache__/
+*.log
+.DS_Store
+.env
+.env.*

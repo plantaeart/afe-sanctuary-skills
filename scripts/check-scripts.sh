@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Safety checks on every script the repo ships (skills/**/scripts and scripts/).
+#   - bash -n and shellcheck on .sh, py_compile on .py
+#   - deny-list of dangerous patterns (no network, no remote exec, no destructive rm)
+# Strict in CI (a missing shellcheck fails), lenient locally.
+# shellcheck disable=SC2034 # deny arrays are read through a nameref in scan()
+set -uo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+cd "${ROOT_DIR}" || exit 1
+status=0
+fail() { echo "ERROR: $*" >&2; status=1; }
+
+mapfile -d '' shells < <(find skills scripts -type f -name '*.sh' -print0)
+mapfile -d '' pys < <(find skills scripts -type f -name '*.py' -print0)
+mapfile -d '' jss < <(find skills scripts -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ts' \) -print0)
+mapfile -d '' gds < <(find skills scripts -type f -name '*.gd' -print0)
+
+for f in "${shells[@]}"; do
+	bash -n "$f" || fail "$f: syntax error"
+done
+if [ "${#shells[@]}" -gt 0 ]; then
+	if command -v shellcheck >/dev/null 2>&1; then
+		shellcheck "${shells[@]}" || status=1
+	elif [ -n "${CI:-}" ]; then
+		fail "shellcheck is required in CI but not on PATH"
+	else
+		echo "shellcheck not installed. Skipping."
+	fi
+fi
+for f in "${pys[@]}"; do
+	python3 -m py_compile "$f" || fail "$f: syntax error"
+	rm -rf "$(dirname "$f")/__pycache__"
+done
+
+for f in "${jss[@]}"; do
+	case "$f" in *.ts) continue ;; esac
+	node --check "$f" || fail "$f: syntax error"
+done
+
+# Deny-lists: pattern<TAB>reason. Applies to shipped scripts, not to SKILL.md prose.
+deny_common=(
+	$'(curl|wget)[^|\\n]*\\|[[:space:]]*(sudo[[:space:]]+)?(ba|z|da)?sh\tpipe to shell'
+	$'\\b(curl|wget|nc|ncat|telnet|ssh|scp)\\b\tnetwork access'
+	$'/dev/(tcp|udp)/\tnetwork access'
+	$'base64[^|\\n]*(-d|--decode)[^|\\n]*\\|\tdecoded payload piped on'
+	$'rm[[:space:]]+-[A-Za-z]*[rR][A-Za-z]*[[:space:]]+(--[[:space:]]+)?["\']?(/|~|\\$HOME|\\$\\{HOME)\trm -r on root or home'
+	$'rm[[:space:]]+-[A-Za-z]*[rR][A-Za-z]*[[:space:]]+["\']?\\$[A-Za-z_{]\trm -r on a variable path'
+	$'\\bsudo\\b\tsudo'
+	$'chmod[[:space:]]+(-R[[:space:]]+)?[0-7]*7[0-7]*7\tworld-writable chmod'
+)
+deny_shell=( $'\\beval[[:space:]]\teval' )
+deny_py=( $'(os\\.system|shell=True|\\bexec\\(|\\beval\\(|urllib|requests\\.|import socket|http\\.client)\tunsafe python call' )
+deny_js=( $'(\\bfetch\\(|\\bXMLHttpRequest\\b|from [\'"](node:)?(https?|net|tls|dgram|dns|http2)[\'"]|require\\([\'"](node:)?(https?|net|tls|dgram|dns)[\'"]\\)|(^|[^.A-Za-z_])eval\\(|new Function\\(|(^|[^.A-Za-z_])(exec|execSync)\\()\tunsafe js call' )
+deny_gd=( $'(HTTPRequest|HTTPClient|StreamPeerTCP|PacketPeerUDP|TCPServer|UDPServer|OS\\.execute|OS\\.create_process|OS\\.shell_open|JavaScriptBridge)\tgodot network or process call' )
+
+scan() { # file, deny-array name
+	local f="$1" entry pat why hits
+	local -n list="$2"
+	for entry in "${list[@]}"; do
+		pat="${entry%%$'\t'*}"
+		why="${entry##*$'\t'}"
+		hits="$(grep -nE -- "$pat" "$f" | grep -vE '^[0-9]+:[[:space:]]*(#|//)' || true)"
+		# A line may opt out of the rm rule only with "# rm-ok: <why>" (mktemp dirs); reviewed by CODEOWNERS.
+		case "$why" in "rm -r on a variable"*) hits="$(printf '%s\n' "$hits" | grep -v '# rm-ok: ' || true)" ;; esac
+		if [ -n "$hits" ]; then
+			fail "$f: $why"
+			printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/  /' >&2
+		fi
+	done
+}
+
+for f in "${shells[@]}" "${pys[@]}" "${jss[@]}" "${gds[@]}"; do
+	# The checkers hold the deny patterns as data.
+	case "$f" in scripts/check-*.sh) continue ;; esac
+	scan "$f" deny_common
+done
+for f in "${shells[@]}"; do case "$f" in scripts/check-*.sh) ;; *) scan "$f" deny_shell ;; esac; done
+for f in "${pys[@]}"; do scan "$f" deny_py; done
+for f in "${jss[@]}"; do scan "$f" deny_js; done
+for f in "${gds[@]}"; do scan "$f" deny_gd; done
+
+[ "$status" -eq 0 ] && echo "check-scripts: OK (${#shells[@]} shell, ${#pys[@]} python, ${#jss[@]} js/ts, ${#gds[@]} gdscript)"
+exit "$status"

@@ -1,0 +1,30 @@
+# One extended regex per line. A match anywhere in the repo (except this file) fails CI.
+# Local absolute paths
+/home/[A-Za-z0-9_.-]+
+/Users/[A-Za-z0-9_.-]+
+[A-Za-z]:\\Users\\
+# Email addresses
+[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
+# Tokens and private keys
+gh[pousr]_[A-Za-z0-9]{20,}
+github_pat_[A-Za-z0-9_]{20,}
+sk-[A-Za-z0-9_-]{20,}
+AKIA[0-9A-Z]{16}
+xox[baprs]-[A-Za-z0-9-]{10,}
+-----BEGIN [A-Z ]*PRIVATE KEY-----
+# Private project names from the author's other repos
+polethique
+job-?hell
+hello-you
+plant-forever
+QCM-Lets-go
+canva-kitchen
+motion-lab
+tool-detector
+maintain-plugins
+own-the-command
+system-prompt-switch
+orchestration-system
+sexologue
+idea-manager
+crepo-
