@@ -5,7 +5,7 @@
 ```
 skills/<class>/<afe-name>/SKILL.md   the skills (+ optional scripts/, references/)
 third-party.tsv                      skills we use but do not own: name, source, class
-INDEX.md                             generated, do not edit
+README.md                            the skill list between the skills:start / skills:end markers is generated (`just readme`)
 scripts/                             validators (same code locally and in CI)
 .github/workflows/ci.yml             CI
 flake.nix, .envrc, justfile          dev shell and entry points
@@ -16,7 +16,7 @@ flake.nix, .envrc, justfile          dev shell and entry points
 | Script | Does |
 | --- | --- |
 | `validate-skills.sh` | `skills-ref validate` and `skill-check` on every skill (skill-check runs on a flat copy; its vendor security scan needs a paid token, so `check-content.sh` replaces it) |
-| `validate-repo.sh` | layout, `afe-` naming, name = folder, size, no binaries or symlinks, exec bit, third-party list, `INDEX.md` in sync |
+| `validate-repo.sh` | layout, `afe-` naming, name = folder, size, no binaries or symlinks, exec bit, third-party list, README skill list in sync |
 | `check-content.sh` | skill text: hidden unicode, prompt-injection phrases, remote-exec, exfiltration, encoded blobs, HTML comments |
 | `scan-private.sh` | patterns in `private-patterns.txt` (local paths, emails, tokens, private project names) |
 | `check-scripts.sh` | `bash -n`, shellcheck, py_compile, node --check, deny-list on shipped scripts and HTML (CSP required, no external URLs) |

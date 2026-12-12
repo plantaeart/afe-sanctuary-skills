@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Repo rules the generic validators do not know about.
 # Layout skills/<class>/<skill>/SKILL.md, naming, size, no binaries, no symlinks,
-# executable bit only on scripts, INDEX.md in sync, third-party list consistent.
+# executable bit only on scripts, README skill list in sync, third-party list consistent.
 set -uo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -63,7 +63,7 @@ while IFS=$'\t' read -r tp_name tp_source _; do
 	done
 done <third-party.tsv
 
-bash scripts/gen-index.sh --check || status=1
+bash scripts/gen-readme.sh --check || status=1
 
 [ "$status" -eq 0 ] && echo "validate-repo: OK"
 exit "$status"

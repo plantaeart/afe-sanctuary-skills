@@ -9,4 +9,4 @@
 - [ ] `description` says what it does and when to use it
 - [ ] Project-agnostic: no project names, absolute paths, emails or tokens
 - [ ] Scripts: no network, no remote exec, no destructive `rm`, shellcheck-clean
-- [ ] `INDEX.md` regenerated (`just index`)
+- [ ] README skill list regenerated (`just readme`)
