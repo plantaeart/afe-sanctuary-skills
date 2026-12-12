@@ -34,6 +34,6 @@ Change the script, never the workflow: CI only installs tools and calls the same
 
 Actions are pinned by commit SHA with the version in a comment, permissions are `contents: read`, checkouts do not persist credentials, and nothing uses `pull_request_target`. Dependabot keeps the pins current.
 
-## Branch protection (maintainer)
+## Branch protection
 
-`main` requires the CI jobs `lint-skills`, `validate-repo`, `scripts`, `secrets`, `workflows` and one review; no force-push.
+A ruleset "Main protection" on `main` (same as the other repos of the owner): no deletion, no force-push, every change through a pull request (squash or rebase merge, review threads resolved, branch up to date) and the CI jobs `lint-skills`, `validate-repo`, `scripts`, `secrets` and `workflows` green. No bypass, so the owner follows the same path. Merged branches are deleted.
