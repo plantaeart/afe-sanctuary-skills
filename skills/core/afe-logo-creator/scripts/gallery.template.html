@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>{{TITLE}}</title>
+<style>
+:root { color-scheme: light dark; --bg: #f6f3ec; --fg: #181512; --card: #ffffff; --line: #d9cfbd; --accent: #d9391f; }
+@media (prefers-color-scheme: dark) { :root { --bg: #181512; --fg: #f5efe2; --card: #24201b; --line: #4a423a; --accent: #ff7058; } }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px 24px 120px; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+header { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 20px; }
+h1 { font-size: 20px; margin: 0 auto 0 0; }
+.tabs, .bgs { display: flex; gap: 6px; flex-wrap: wrap; }
+button, .tab { font: inherit; color: inherit; background: var(--card); border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(480px, 1fr)); }
+.card { background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.card.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+.card label.pick { display: flex; gap: 8px; align-items: center; font-weight: 600; cursor: pointer; word-break: break-all; }
+.card input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+.stage { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 160px; border-radius: 8px; padding: 12px; cursor: pointer; }
+.stage img { max-width: 100%; max-height: 220px; }
+.wide .stage img { max-height: 240px; }
+.bg-light { background: #ffffff; } .bg-dark { background: #181512; }
+.bg-check { background: conic-gradient(#ddd 25%, #fff 0 50%, #ddd 0 75%, #fff 0) 0 0 / 16px 16px; }
+.sizes { display: flex; gap: 14px; align-items: flex-end; }
+.sizes.dark { background: #181512; }
+.note { width: 100%; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 8px; background: transparent; color: inherit; font: inherit; }
+.kind { font-size: 12px; opacity: .7; }
+.empty { opacity: .7; padding: 24px; }
+#bar { position: fixed; right: 20px; bottom: 20px; display: flex; gap: 8px; align-items: center; z-index: 10; }
+#bar button { box-shadow: 0 6px 20px rgba(0,0,0,.25); padding: 12px 18px; }
+#copy { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+#copy:disabled { opacity: .45; cursor: not-allowed; }
+#toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.show { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { #toast { transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title"></h1>
+  <div class="tabs" id="tabs" role="group" aria-label="Kind"></div>
+  <div class="bgs" id="bgs" role="group" aria-label="Background"></div>
+</header>
+<main><div class="grid" id="grid"></div></main>
+<div id="bar">
+  <button id="clear" type="button">Clear</button>
+  <button id="copy" type="button" disabled>Copy selection (0)</button>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('data').textContent);
+  var items = data.items;
+  var selected = {};
+  var notes = {};
+  var kind = 'all';
+  var bg = 'light';
+  var grid = document.getElementById('grid');
+  var copyBtn = document.getElementById('copy');
+
+  document.getElementById('title').textContent = data.title;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined) e.textContent = text;
+    return e;
+  }
+  function img(item, size) {
+    var i = el('img');
+    i.src = item.uri;
+    i.alt = item.id;
+    if (size) { i.width = size; i.height = size; }
+    return i;
+  }
+  function count() { return Object.keys(selected).length; }
+  function syncBar() {
+    var n = count();
+    copyBtn.textContent = 'Copy selection (' + n + ')';
+    copyBtn.disabled = n === 0;
+  }
+  function toggle(id) {
+    if (selected[id]) delete selected[id]; else selected[id] = true;
+    render();
+  }
+  function card(item) {
+    var c = el('div', 'card' + (selected[item.id] ? ' on' : ''));
+    var pick = el('label', 'pick');
+    var box = el('input');
+    box.type = 'checkbox';
+    box.checked = !!selected[item.id];
+    box.addEventListener('change', function () { toggle(item.id); });
+    pick.appendChild(box);
+    pick.appendChild(document.createTextNode(item.id));
+    c.appendChild(pick);
+    if (item.kind === 'icon') {
+      [['light', 'sizes'], ['dark', 'sizes dark']].forEach(function (row) {
+        var r = el('div', row[1] + ' stage bg-' + row[0]);
+        [16, 32, 64].forEach(function (s) { r.appendChild(img(item, s)); });
+        r.addEventListener('click', function () { toggle(item.id); });
+        c.appendChild(r);
+      });
+    } else {
+      var s = el('div', 'stage bg-' + bg);
+      s.appendChild(img(item));
+      s.addEventListener('click', function () { toggle(item.id); });
+      c.appendChild(s);
+    }
+    var note = el('input', 'note');
+    note.type = 'text';
+    note.placeholder = 'Note for the agent (optional)';
+    note.setAttribute('aria-label', 'Note for ' + item.id);
+    note.value = notes[item.id] || '';
+    note.addEventListener('input', function () { notes[item.id] = note.value; });
+    c.appendChild(note);
+    c.appendChild(el('div', 'kind', item.kind));
+    return c;
+  }
+  function render() {
+    grid.textContent = '';
+    var shown = items.filter(function (i) { return kind === 'all' || i.kind === kind; });
+    grid.className = 'grid' + (kind === 'cover' ? ' wide' : '');
+    if (shown.length === 0) grid.appendChild(el('div', 'empty', 'Nothing in this kind.'));
+    shown.forEach(function (i) { grid.appendChild(card(i)); });
+    syncBar();
+  }
+  function group(root, values, current, set) {
+    root.textContent = '';
+    values.forEach(function (v) {
+      var b = el('button', 'tab', v);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(v === current()));
+      b.addEventListener('click', function () { set(v); renderControls(); render(); });
+      root.appendChild(b);
+    });
+  }
+  function renderControls() {
+    var kinds = ['all'];
+    items.forEach(function (i) { if (kinds.indexOf(i.kind) === -1) kinds.push(i.kind); });
+    group(document.getElementById('tabs'), kinds, function () { return kind; }, function (v) { kind = v; });
+    group(document.getElementById('bgs'), ['light', 'dark', 'check'], function () { return bg; }, function (v) { bg = v; });
+  }
+  function payload() {
+    var lines = ['Logo gallery: ' + data.title, 'Selected (' + count() + '):'];
+    items.forEach(function (i) {
+      if (!selected[i.id]) return;
+      var n = (notes[i.id] || '').replace(/\s+/g, ' ').trim();
+      lines.push('- ' + i.id + (n ? ': ' + n : ''));
+    });
+    return lines.join('\n');
+  }
+  function toast(text) {
+    var t = document.getElementById('toast');
+    t.textContent = text;
+    t.className = 'show';
+    setTimeout(function () { t.className = ''; }, 1800);
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  copyBtn.addEventListener('click', function () {
+    var text = payload();
+    function done(ok) { toast(ok ? 'Copied. Paste it in the chat.' : 'Copy failed: select the text by hand.'); }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(legacyCopy(text)); });
+    } else {
+      done(legacyCopy(text));
+    }
+  });
+  document.getElementById('clear').addEventListener('click', function () { selected = {}; render(); });
+  renderControls();
+  render();
+})();
+</script>
+</body>
+</html>

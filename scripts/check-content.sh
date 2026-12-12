@@ -34,7 +34,7 @@ while IFS= read -r -d '' f; do
 			printf '%s\n' "$hits" | cut -c1-160 | sed 's/^/  /' >&2
 		fi
 	done
-done < <(find skills -type f \( -name '*.md' -o -name '*.yaml' -o -name '*.yml' -o -name '*.json' -o -name '*.txt' \) -print0)
+done < <(find skills -type f \( -name '*.md' -o -name '*.yaml' -o -name '*.yml' -o -name '*.json' -o -name '*.txt' -o -name '*.html' -o -name '*.svg' \) -print0)
 
 [ "$status" -eq 0 ] && echo "check-content: OK"
 exit "$status"
