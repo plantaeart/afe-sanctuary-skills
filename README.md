@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo/badge.png" alt="afe-sanctuary-skills logo" width="128"></p>
+
 # afe-sanctuary-skills
 
 Project-agnostic agent skills, authored for [AFE](https://github.com/plantaeart/agent-for-everyone) and usable in any repo or agent that reads `SKILL.md` files.
