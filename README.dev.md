@@ -19,7 +19,8 @@ flake.nix, .envrc, justfile          dev shell and entry points
 | `validate-repo.sh` | layout, `afe-` naming, name = folder, size, no binaries or symlinks, exec bit, third-party list, `INDEX.md` in sync |
 | `check-content.sh` | skill text: hidden unicode, prompt-injection phrases, remote-exec, exfiltration, encoded blobs, HTML comments |
 | `scan-private.sh` | patterns in `private-patterns.txt` (local paths, emails, tokens, private project names) |
-| `check-scripts.sh` | `bash -n`, shellcheck, py_compile, deny-list on shipped scripts |
+| `check-scripts.sh` | `bash -n`, shellcheck, py_compile, node --check, deny-list on shipped scripts and HTML (CSP required, no external URLs) |
+| `run-tests.sh` | `node --test` on every `*.test.ts` in skills/ |
 | gitleaks | secrets in the full git history (CI) |
 | zizmor | workflow security (CI) |
 

@@ -15,6 +15,7 @@ mapfile -d '' shells < <(find skills scripts -type f -name '*.sh' -print0)
 mapfile -d '' pys < <(find skills scripts -type f -name '*.py' -print0)
 mapfile -d '' jss < <(find skills scripts -type f \( -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.ts' \) -print0)
 mapfile -d '' gds < <(find skills scripts -type f -name '*.gd' -print0)
+mapfile -d '' htmls < <(find skills scripts -type f -name '*.html' -print0)
 
 for f in "${shells[@]}"; do
 	bash -n "$f" || fail "$f: syntax error"
@@ -52,6 +53,9 @@ deny_common=(
 deny_shell=( $'\\beval[[:space:]]\teval' )
 deny_py=( $'(os\\.system|shell=True|\\bexec\\(|\\beval\\(|urllib|requests\\.|import socket|http\\.client)\tunsafe python call' )
 deny_js=( $'(\\bfetch\\(|\\bXMLHttpRequest\\b|from [\'"](node:)?(https?|net|tls|dgram|dns|http2)[\'"]|require\\([\'"](node:)?(https?|net|tls|dgram|dns)[\'"]\\)|(^|[^.A-Za-z_])eval\\(|new Function\\(|(^|[^.A-Za-z_])(exec|execSync)\\()\tunsafe js call' )
+deny_html=( $'<(iframe|embed|object|link|base|form)[[:space:]>]\telement that loads or submits'
+	$'(src|href|action)[[:space:]]*=[[:space:]]*["\']?(https?:)?//\texternal URL'
+	$'(@import|url\\([[:space:]]*["\']?(https?:)?//)\texternal stylesheet or asset' )
 deny_gd=( $'(HTTPRequest|HTTPClient|StreamPeerTCP|PacketPeerUDP|TCPServer|UDPServer|OS\\.execute|OS\\.create_process|OS\\.shell_open|JavaScriptBridge)\tgodot network or process call' )
 
 scan() { # file, deny-array name
@@ -70,7 +74,7 @@ scan() { # file, deny-array name
 	done
 }
 
-for f in "${shells[@]}" "${pys[@]}" "${jss[@]}" "${gds[@]}"; do
+for f in "${shells[@]}" "${pys[@]}" "${jss[@]}" "${gds[@]}" "${htmls[@]}"; do
 	# The checkers hold the deny patterns as data.
 	case "$f" in scripts/check-*.sh) continue ;; esac
 	scan "$f" deny_common
@@ -79,6 +83,11 @@ for f in "${shells[@]}"; do case "$f" in scripts/check-*.sh) ;; *) scan "$f" den
 for f in "${pys[@]}"; do scan "$f" deny_py; done
 for f in "${jss[@]}"; do scan "$f" deny_js; done
 for f in "${gds[@]}"; do scan "$f" deny_gd; done
+for f in "${htmls[@]}"; do
+	scan "$f" deny_html
+	scan "$f" deny_js
+	grep -q "Content-Security-Policy.*default-src 'none'" "$f" || fail "$f: needs a Content-Security-Policy meta with default-src 'none'"
+done
 
-[ "$status" -eq 0 ] && echo "check-scripts: OK (${#shells[@]} shell, ${#pys[@]} python, ${#jss[@]} js/ts, ${#gds[@]} gdscript)"
+[ "$status" -eq 0 ] && echo "check-scripts: OK (${#shells[@]} shell, ${#pys[@]} python, ${#jss[@]} js/ts, ${#gds[@]} gdscript, ${#htmls[@]} html)"
 exit "$status"

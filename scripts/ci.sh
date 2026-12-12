@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.." || exit 1
 status=0
-for step in validate-skills validate-repo scan-private check-content check-scripts; do
+for step in validate-skills validate-repo scan-private check-content check-scripts run-tests; do
 	echo "=== $step ==="
 	bash "scripts/$step.sh" || status=1
 done
