@@ -40,7 +40,7 @@ Kinds are free: `logo`, `icon`, `cover`, `wordmark` are the usual ones; any othe
 The script is `scripts/logo.ts` of this skill, run with plain node (type stripping, no dependency).
 
 ```bash
-node scripts/logo.ts build logos --title "Round 1: first ideas"
+node scripts/logo.ts build logos --title "Round 1: first ideas" --open
 node scripts/logo.ts build logos --out /tmp/my-logo-gallery        # same folder every round: same link, the user just refreshes
 node scripts/logo.ts check logos                                   # validation only
 node scripts/logo.ts export logos logo/03-arch icon/01-hat --to assets/logo
@@ -50,7 +50,11 @@ node scripts/logo.ts export logos logo/03-arch icon/01-hat --to assets/logo
 
 ### Always give the link
 
-After every `build`, give the user the `Open the gallery:` link the script printed, as a clickable `file://` link, in your reply. Say the page is a throwaway: nothing is saved until they copy the selection. On a later round with `--out` the link is the same, so say "refresh the page".
+After every `build`, give the user the gallery link in your reply, and run `build` with `--open` so their default browser opens the page too (Ctrl+click on a `file://` link does not work in every terminal).
+
+- Put the bare `file://` URL **alone on its own line**, not inside markdown brackets or parentheses, so a terminal can detect it, and the plain file path on the line below it.
+- If the page did not open, say the file path and that they can drag it into a browser.
+- Say the page is a throwaway: nothing is saved until they copy the selection. On a later round with `--out` the link is the same, so say "refresh the page" (a new `--open` is not needed).
 
 ## Drawing rules
 

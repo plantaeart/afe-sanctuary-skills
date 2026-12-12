@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Logo gallery for agents: `node logo.ts <command>` (plain node with type stripping, no dependency).
-//   build  <dir> [--out <dir>] [--title <text>]   validate the SVGs of <dir>, write a throwaway index.html, print its link
+//   build  <dir> [--out <dir>] [--title <text>] [--open]   validate the SVGs of <dir>, write a throwaway index.html, print its link (--open: also open it in the default browser)
 //   check  <dir>                                  validate only
 //   export <dir> <id>... --to <dir>               copy the chosen SVGs, plus PNG and ico when a converter is installed
 // <dir> holds the SVGs the agent wrote: <dir>/<name>.svg is a "logo", <dir>/<kind>/<name>.svg is that kind
@@ -166,6 +166,17 @@ export function exportItems(root: string, ids: string[], to: string): string[] {
 	return written;
 }
 
+function openInBrowser(file: string): boolean {
+	const [tool, ...args] =
+		process.platform === 'darwin' ? ['open'] : process.platform === 'win32' ? ['cmd', '/c', 'start', ''] : ['xdg-open'];
+	try {
+		execFileSync(tool, [...args, file], { stdio: 'ignore' });
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 function option(args: string[], name: string): string | undefined {
 	const at = args.indexOf(name);
 	return at === -1 ? undefined : args[at + 1];
@@ -176,7 +187,8 @@ function main(argv: string[]): number {
 	try {
 		if (command === 'build' && dir) {
 			const { page, count } = build(dir, option(rest, '--out'), option(rest, '--title') ?? 'Logo gallery');
-			console.log(`${count} logos checked.\nOpen the gallery: ${pathToFileURL(page).href}`);
+			console.log(`${count} logos checked.\nOpen the gallery:\n${pathToFileURL(page).href}\nFile: ${page}`);
+			if (rest.includes('--open') && !openInBrowser(page)) console.log('Could not open a browser: open the file by hand.');
 			return 0;
 		}
 		if (command === 'check' && dir) {
