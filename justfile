@@ -10,6 +10,6 @@ setup:
 ci:
     bash scripts/ci.sh
 
-# Rebuild INDEX.md after adding or changing a skill
-index:
-    bash scripts/gen-index.sh
+# Rebuild the skill list in README.md after adding or changing a skill
+readme:
+    bash scripts/gen-readme.sh
