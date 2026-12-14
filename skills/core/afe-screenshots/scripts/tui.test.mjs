@@ -59,7 +59,7 @@ function run(p, args = [], env = {}) {
 			FAKE_SCREEN: join(p.dir, 'screen.txt'),
 			SHOTS_RENDERER: join(p.bin, 'render'),
 			SHOTS_OUT: p.out,
-			SHOTS_SANDBOX: join(tmpdir(), `tui-sandbox-${process.pid}`),
+			SHOTS_SANDBOX: `/tmp/tui-sandbox-${process.pid}`,
 			SHOTS_AWAIT_TRIES: '1',
 			...env
 		}
@@ -85,7 +85,7 @@ test('a shot starts the app in a pane of the configured size, renders the screen
 	assert.match(r.log, /tmux new-session -d -s \S+ -x 80 -y 24 -c \S+ myapp/);
 	assert.match(r.log, /render \S+ \S+home\.png --from Welcome --title demo/);
 	assert.match(r.log, /tmux kill-session/);
-	assert.ok(!existsSync(join(tmpdir(), `tui-sandbox-${process.pid}`)));
+	assert.ok(!existsSync(`/tmp/tui-sandbox-${process.pid}`));
 	done(p);
 });
 
