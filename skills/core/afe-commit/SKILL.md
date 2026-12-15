@@ -63,7 +63,7 @@ Every question shows its inputs (message, branch, tag, the exact command). Use t
    ```
 
    Stage named files, not `git add -A`, unless the whole tree is this change. Single-quote the message (`$`, backticks and `"` survive; an inner `'` becomes `'\''`).
-4. **Push.** Ask separately; show `git push -u origin <branch>`. Run one `git remote -v` / `git branch -vv` first if the target is unclear.
+4. **Push.** Ask separately; show `git push -u origin <branch>`. Run one `git remote -v` / `git branch -vv` first if the target is unclear. Before showing it, check the project's full gate passed on this exact tree (skill `afe-verify`; the project's ship script may warn). If it did not, say so in the question: CI will run what you skipped.
 5. **Branch + PR.** Ask for the branch name (suggest `<type>/<short-slug>`, or `release/vX.Y.Z`), then `git switch -c <branch>` before the commit. The PR is the `afe-release` skill.
 6. **Tag.** Only when the version moved, and see `afe-release` for when (after the merge on a PR flow). Push the branch first, then the tag alone: `git push origin vX.Y.Z`.
 
