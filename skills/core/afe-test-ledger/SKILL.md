@@ -14,7 +14,7 @@ Pairs with `afe-spec` (the test codes, `refs`, and the dependency fingerprints),
 ## Before the first use
 
 1. The project has specs with test codes (`afe-spec`): tests carry codes like `T-UNIT-014` in their title or name.
-2. A `ledger` recipe in the project's `justfile` (or script) runs `node <skills folder>/afe-test-ledger/scripts/ledger.ts "$@"`. If it is missing, tell the user and add it. Below, `ledger` means that recipe.
+2. A `ledger` recipe in the project's `justfile` (or script) runs `node <skills folder>/afe-test-ledger/scripts/ledger.ts "$@"` (with `--disable-warning=MODULE_TYPELESS_PACKAGE_JSON` after `node` when the project's `package.json` has no `"type"`). If it is missing, tell the user and add it. Below, `ledger` means that recipe.
 3. `.afe/` is in the project's `.gitignore`. Without it the ledger refuses to write.
 
 ## The loop

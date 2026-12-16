@@ -27,7 +27,7 @@ done
 [ -n "$level" ] || { echo "usage: bump.sh <major|minor|patch|fix> [--file <manifest>] [--changelog <file>]" >&2; exit 2; }
 
 config_file="${SKILLS_CONFIG:-.agents/skills.config.yaml}"
-cfg() { [ -f "$config_file" ] || return 0; node "$here/config-get.ts" "$@"; }
+cfg() { [ -f "$config_file" ] || return 0; node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/config-get.ts" "$@"; }
 cfg --check project versionFile,tagPrefix,tagVariants,base || exit 2
 cfg --check version changelog,tool || exit 2
 changelog=${changelog:-$(cfg version.changelog)}
