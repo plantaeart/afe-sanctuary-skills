@@ -1,5 +1,5 @@
 {
-  description = "afe-sanctuary-skills dev shell (uv, node, shellcheck, gitleaks, zizmor)";
+  description = "afe-sanctuary-skills dev shell (uv, node, shellcheck, gitleaks, zizmor, gh)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -11,7 +11,7 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.nodejs_26 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor ];
+          packages = [ pkgs.nodejs_26 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor pkgs.gh ];
         };
       });
     };
