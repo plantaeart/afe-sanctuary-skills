@@ -80,7 +80,7 @@ function load(dir: string, locale: string): Record<string, string> {
 	try {
 		return flatten(JSON.parse(readFileSync(file, 'utf8')));
 	} catch (e) {
-		throw new Error(`${locale}.json: ${e instanceof Error ? e.message : e}`);
+		throw new Error(`${locale}.json: ${e instanceof Error ? e.message : e}`, { cause: e });
 	}
 }
 
