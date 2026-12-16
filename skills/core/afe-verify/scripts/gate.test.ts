@@ -346,6 +346,17 @@ describe('--changed and the flags', () => {
 		assert.doesNotMatch(gate(root, ['--changed']).out, /CACHED/);
 	});
 
+	it('--no-e2e leaves out every step named e2e or e2e-<project>, and nothing else', () => {
+		const root = repo();
+		for (const name of ['unit', 'e2e-main', 'e2e-other', 'e2ex']) simple(root, name);
+		config(root, '  steps:\n    unit: { command: [node, steps/unit.mjs] }\n    e2e-main: { command: [node, steps/e2e-main.mjs] }\n    e2e-other: { command: [node, steps/e2e-other.mjs] }\n    e2ex: { command: [node, steps/e2ex.mjs] }\n');
+		const r = gate(root, ['--no-e2e']);
+		assert.equal(r.code, 0);
+		assert.match(r.out, /SKIP e2e-main\nSKIP e2e-other\nPASS e2ex/);
+		assert.deepEqual(events(root).filter((e) => e.startsWith('start')).sort(), ['start e2ex', 'start unit']);
+		assert.equal(gate(root, ['--no-e2e']).code, 0, 'a project with no e2e step needs no flag change');
+	});
+
 	it('--no-e2e is --skip e2e; an unknown step in --skip is a usage error', () => {
 		const root = repo();
 		simple(root, 'e2e');

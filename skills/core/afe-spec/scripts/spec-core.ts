@@ -704,7 +704,7 @@ function keysFrom(root: string, def: SectionDef): Set<string> {
 		return new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
 	} catch (e) {
 		const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
-		throw new Error(`## ${def.heading}: source \`${def.source!.join(' ')}\` failed: ${why}`);
+		throw new Error(`## ${def.heading}: source \`${def.source!.join(' ')}\` failed: ${why}`, { cause: e });
 	}
 }
 
