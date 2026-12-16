@@ -2,6 +2,7 @@
 name: afe-verify
 description: Use when about to declare a change done, after every fix loop, or when asked to run the tests, typecheck, lint or build. A deterministic gate (typecheck, lint, build, unit, e2e; no LLM) that reports PASS/FAIL per step with the first failure, a cheapest-rung-first test ladder, and rules for whose failure it is. The project supplies the commands.
 license: MIT
+compatibility: scripts/gate.sh needs bash and node 22.18 or later (its engine is gate.ts, no dependency).
 ---
 
 # Verify
@@ -22,25 +23,21 @@ Never guess. Read AGENTS.md / README / `justfile` / `Makefile` / `package.json` 
 
 ## 2. The gate
 
-Fixed order: **typecheck, lint, build, unit, e2e**. Cheap checks first so they fail fast; e2e last because it is slow and needs the build. If the project already has a gate command, use it. Otherwise `scripts/gate.sh` (this skill) runs the commands you give it and reports per step:
+Cheap checks first so they fail fast (typecheck, lint, build, unit, e2e is the usual order; e2e last because it is slow and needs the build). If the project already has a gate command, use it. Otherwise `scripts/gate.sh` (this skill) runs the project's steps and reports per step:
 
 ```bash
-GATE_TYPECHECK='<cmd>' GATE_LINT='<cmd>' GATE_BUILD='<cmd>' GATE_UNIT='<cmd>' GATE_E2E='<cmd>' \
-  bash scripts/gate.sh [--fail-fast] [--no-e2e]
+bash scripts/gate.sh [--fail-fast] [--skip <step,...>] [--changed]
 ```
 
-It prints `PASS|FAIL|FLAKE|CACHED|SKIP <step> (Ns)` per step, then the first failure's log lines and the log path, and exits 1 on any failure. Commands are split on spaces and run directly (no pipes or `&&`): wrap those in a script. Unset steps are SKIP, so the project's own gaps show up instead of being hidden.
+The steps are the `verify:` section of `.agents/skills.config.yaml`: any steps, each with its command and, when useful, what it reads (`inputs`), a rerun-alone command (`retry`) and how it behaves in parallel (`first`, `heavy`). Every key is in `references/gate-config.md`. With no such section, the variables of the first version still work: `GATE_TYPECHECK`, `GATE_LINT`, `GATE_BUILD`, `GATE_UNIT`, `GATE_E2E` (commands split on spaces, no pipes or `&&`: wrap those in a script).
 
-Optional, per step (`NAME` = `TYPECHECK`, `LINT`, `BUILD`, `UNIT`, `E2E`), so rung 3 stays cheap:
+It prints `PASS|FAIL|FLAKE|CACHED|SKIP <step> (Ns)` per step, then the first failure's lines and the log path, `GATE PASS`, and exits 1 on any failure. Unset steps are SKIP, so the project's own gaps show up instead of being hidden. What it does so rung 3 stays cheap and safe:
 
-| Variable | Effect |
-| --- | --- |
-| `GATE_JOBS=<n>` | up to n steps at once; the build runs first and alone (default 1, in order) |
-| `GATE_INPUTS_<NAME>` | the git pathspecs a step reads (default: the repo). A step that passed on the exact same files and command is `CACHED`, not run; `GATE_FRESH=1` runs all. The cache is in the git folder, never committed |
-| `GATE_RETRY_<NAME>` | a command that reruns the failed tests alone (the project supplies it; `afe-test-ledger todo` can). If it passes the step is a `FLAKE`: the gate passes, nothing is cached |
-| `GATE_<NAME>_CHANGED` + `--changed` | a loop between edits: that command runs instead (the tests and files the change touches), e2e is left out unless it has one, no cache. Not the gate |
-
-With `GITHUB_STEP_SUMMARY` set (CI), a table of the steps is appended to it. A pass counts only if the files did not change while the step ran.
+- **Cache**: a step that passed on the exact same files and command is `CACHED`, not run (`GATE_FRESH=1` runs all); a pass counts only if the files did not change while the step ran. The cache is in the git folder, never committed.
+- **Rerun alone**: a failed step's failed tests are rerun alone after every step ended (`retry`, with a parser for vitest, playwright or pytest). Passing alone is a `FLAKE`: the gate passes, nothing is cached.
+- **Kill and cleanup**: a step runs in its own process group; a timeout or an interrupt stops it with everything it started, and the `cleanup` command runs at the end.
+- **`--changed`**: a loop between edits with the tests and files the change touches; no cache. Not the gate.
+- With `GITHUB_STEP_SUMMARY` set (CI), a table of the steps is appended to it.
 
 ## 3. The test ladder: run the cheapest rung that can catch what you changed
 

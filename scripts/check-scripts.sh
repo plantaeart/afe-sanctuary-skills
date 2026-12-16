@@ -116,5 +116,13 @@ for f in "${htmls[@]}"; do
 	grep -q "Content-Security-Policy.*default-src 'none'" "$f" || fail "$f: needs a Content-Security-Policy meta with default-src 'none'"
 done
 
+# A file several skills read is shipped as a copy in each (skills install separately). The copies must stay identical.
+canonical=skills/core/afe-spec/scripts/yaml-lite.ts
+if [ -f "$canonical" ]; then
+	while IFS= read -r -d '' f; do
+		[ "$f" = "$canonical" ] || cmp -s "$canonical" "$f" || fail "$f: differs from $canonical (copy it over, byte for byte)"
+	done < <(find skills -type f -name yaml-lite.ts -print0)
+fi
+
 [ "$status" -eq 0 ] && echo "check-scripts: OK (${#shells[@]} shell, ${#pys[@]} python, ${#jss[@]} js/ts, ${#gds[@]} gdscript, ${#htmls[@]} html)"
 exit "$status"
