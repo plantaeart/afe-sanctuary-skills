@@ -112,4 +112,10 @@ for d in .agents/skills .claude/skills .omp/skills .pi/skills skills; do
   done < <(find "$d" -name SKILL.md 2>/dev/null | sort)
 done
 [ "$found" -eq 1 ] || echo "- none found"
+
+# What this project wants every session to read last (its workflow gates, its hand-over rules): printed as it is.
+if [ -f .agents/context-footer.md ]; then
+  echo
+  cat .agents/context-footer.md
+fi
 exit 0
