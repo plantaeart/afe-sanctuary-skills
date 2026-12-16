@@ -2,6 +2,7 @@
 name: afe-release
 description: Use when the user asks to ship a version, open a branch + commit + PR, tag a release or publish a package. The ordered procedure (verify, bump, branch, commit, PR, merge, tag after merge, publish, verify the registry) with an ask-before-run step for every push, tag and publish. Never releases on its own.
 license: MIT
+compatibility: scripts/release-image.sh needs bash, node 22.18 or later and docker with buildx (for a container image only).
 ---
 
 # Release
@@ -72,6 +73,18 @@ git push origin vX.Y.Z
 ```
 
 Read the last output line: it names the version that went out; anything else means it did not publish. Publishing reads the manifest, not the tag. Common failures: not logged in as the owning account, token expired, version already exists (bump again).
+
+**A container image** is published from the tagged release commit with `bash scripts/release-image.sh` (this skill): `<image>:<version>`, plus `:latest` when this is the newest release tag. It refuses before it builds unless the tree is clean, the version's tag is on `HEAD`, the newest tags are fetched and docker is logged in to the registry; `DRY_RUN=1` prints the two docker commands instead. The project says what to push in the `release:` section of `.agents/skills.config.yaml` (the manifest, tag prefix and tag variants come from the `project:` section `afe-commit` reads; an unknown key is refused). Ask the user to run it: it pushes.
+
+```yaml
+release:
+  image: ghcr.io/owner/app          # registry/name, no tag. Required
+  platforms: [linux/amd64, linux/arm64]   # default [linux/amd64]
+  context: .                        # default .
+  file: Dockerfile                  # default: the one in the context
+  builder: release-app              # default release-<name of the image>
+  latest: true                      # false: never tag :latest
+```
 
 ## 6. Verify
 
