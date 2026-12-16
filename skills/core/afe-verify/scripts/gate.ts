@@ -4,7 +4,7 @@
 // section of .agents/skills.config.yaml or, for the first version's interface, in GATE_* variables (see gate-config.ts).
 // Plain node with type stripping, no dependency.
 //
-//   node gate.ts [--fail-fast] [--skip <step,...>] [--no-e2e] [--changed] [--config <file>]
+//   node gate.ts [--fail-fast] [--skip <step,...>] [--no-e2e (steps named e2e or e2e-*)] [--changed] [--config <file>]
 //
 // Every step runs in its own process group: a step that outlives its timeout is killed with everything it started, an
 // interrupted gate interrupts them (a test runner shuts its servers down on SIGINT), and the `cleanup` command runs once
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { ConfigError, loadConfig, type Step } from './gate-config.ts';
 import { parseFailures, retryArgv } from './gate-parsers.ts';
 
-const USAGE = 'usage: gate.sh [--fail-fast] [--skip <step,...>] [--no-e2e] [--changed] [--config <file>]';
+const USAGE = 'usage: gate.sh [--fail-fast] [--skip <step,...>] [--no-e2e (steps named e2e or e2e-*)] [--changed] [--config <file>]';
 
 type Result = 'PASS' | 'FAIL' | 'FLAKE' | 'CACHED' | 'SKIP' | 'NOT-RUN' | 'STOP';
 
