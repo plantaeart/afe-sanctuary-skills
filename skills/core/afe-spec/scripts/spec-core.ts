@@ -32,7 +32,14 @@ export interface Template {
 		minDigits: number;
 		kinds: Record<
 			string,
-			{ description: string; roots: string[]; suffix: string; style: TestStyle }
+			{
+				description: string;
+				roots: string[];
+				suffix: string;
+				/** Files ending like this are not this kind's even when they end with `suffix` (a narrower kind's files). */
+				excludeSuffix?: string;
+				style: TestStyle;
+			}
 		>;
 	};
 	risk: { levels: string[] };
@@ -252,12 +259,13 @@ export function loadTemplate(root: string): Template {
 				return (
 					Id.test(name) &&
 					typeof kind.suffix === 'string' &&
+					(kind.excludeSuffix === undefined || typeof kind.excludeSuffix === 'string') &&
 					STYLES.includes(String(kind.style)) &&
 					Array.isArray(kind.roots) &&
 					kind.roots.length > 0
 				);
 			}),
-		`testCode.kinds: { KIND: { roots: [folders], suffix, style: ${STYLES.join('|')} } } with uppercase KIND ids`
+		`testCode.kinds: { KIND: { roots: [folders], suffix, excludeSuffix?, style: ${STYLES.join('|')} } } with uppercase KIND ids`
 	);
 	const levels = record(t.risk).levels;
 	need(
@@ -335,8 +343,9 @@ function parseItem(line: string, at: number, acceptance: boolean, token: RegExp)
 		.split(',')
 		.map((id) => id.trim())
 		.filter(Boolean);
-	item.tests = [...text.matchAll(/\[([^\]]+)\]/g)]
-		.map((m) => m[1]!)
+	// `[T-UNIT-001]` or `[T-UNIT-001, T-E2E-002]`; a lone `[` in the sentence ("no `[` key") is text, not a group
+	item.tests = [...text.matchAll(/\[([^[\]]+)\]/g)]
+		.flatMap((m) => m[1]!.split(/[\s,]+/))
 		.filter((code) => token.test(code));
 	return item;
 }
@@ -476,7 +485,7 @@ function scanTests(root: string, template: Template): { defs: TestDef[]; problem
 						'gi'
 					);
 		for (const file of files.sort()) {
-			if (!file.endsWith(config.suffix)) continue;
+			if (!file.endsWith(config.suffix) || (config.excludeSuffix && file.endsWith(config.excludeSuffix))) continue;
 			const text = readFileSync(join(root, file), 'utf8');
 			const groups = config.style === 'title' ? skippedGroups(text) : [];
 			for (const m of text.matchAll(definition)) {

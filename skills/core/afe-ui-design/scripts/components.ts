@@ -3,7 +3,7 @@
 // folder, so an existing one is found before a new one is built. Plain node with type stripping, no dependency, read-only.
 // Usage: node components.ts [--dir <components folder>] [--ext .svelte,.vue,.tsx] [word...]
 //   words: keep the components whose path or description holds all of them (any case)
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -86,5 +86,5 @@ export function main(argv: string[], cwd = process.cwd()): number {
 	return 0;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
 	process.exitCode = main(process.argv.slice(2));

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Spec-driven development of any project: `node spec.ts [--root <project>] <command>` (plain node with type stripping, no dependency).
 // The rules are data (specs/spec-template.json of the project); the method is the afe-spec skill. The library is spec-core.ts.
-import { resolve } from 'node:path';
+import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
 	GENERATED,
@@ -190,5 +190,5 @@ export function main(argv: string[]): number {
 	}
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
 	process.exitCode = main(process.argv.slice(2));

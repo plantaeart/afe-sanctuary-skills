@@ -19,7 +19,7 @@ Read the index (or search for the nouns of the change) and the specs the change 
 
 `scripts/spec.ts` checks and maintains the specs from the project's own rules file, `specs/spec-template.json` (types, statuses, sections, test kinds: data, never edited in the tool). Use the project's wrapper command if it has one; if not, and the user agrees, add a recipe to its `justfile` (or script) that runs `node <skills folder>/afe-spec/scripts/spec.ts "$@"`. Nothing is installed.
 
-First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-template.json`, adapt the types and the test kinds, run `index`. A test kind says where tests live (`roots`, `suffix`) and how a code names a test (`style`): `title` = the code opens a quoted title (`it('T-UNIT-014 ...')`), `name` = the code is in a function name (`def test_t_unit_014_...`, `func test_...`, any case). A skipped test (`it.skip`, `pending(`, `pytest.skip(`) proves nothing.
+First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-template.json`, adapt the types and the test kinds, run `index`. A test kind says where tests live (`roots`, `suffix`, and `excludeSuffix` when a narrower kind's files end the same way, e.g. `.spec.ts` minus `.cmp.spec.ts`) and how a code names a test (`style`): `title` = the code opens a quoted title (`it('T-UNIT-014 ...')`), `name` = the code is in a function name (`def test_t_unit_014_...`, `func test_...`, any case). A skipped test (`it.skip`, `pending(`, `pytest.skip(`) proves nothing.
 
 | `spec.ts [--root <dir>] ...` | Does |
 | --- | --- |

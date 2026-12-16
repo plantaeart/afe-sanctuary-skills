@@ -2,7 +2,8 @@
 // Tests of spec.ts on throwaway projects (node --test). The template is part of the fixture: the tool has no
 // built-in rules, so these tests also prove it works with a project's own types, test kinds and styles.
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -133,6 +134,18 @@ describe('check', () => {
 		assert.ok(rules(root).includes('test-skipped'));
 	});
 
+	it('reads the tests of an acceptance item from the last bracket group, also with several codes and a stray `[`', () => {
+		const root = project({ test: "it('T-UNIT-001 a', () => {});\nit('T-UNIT-002 b', () => {});\n", specTests: ['T-UNIT-001', 'T-UNIT-002'] });
+		const file = 'specs/core/S-CORE-001.md';
+		const text = readFileSync(join(root, file), 'utf8').replace(
+			/- A1 .*\n/,
+			'- A1 (R1) Given a column, Then no pin button or `[` key exists. [T-UNIT-001, T-UNIT-002]\n'
+		);
+		put(root, file, text);
+		writeIndex(root);
+		assert.deepEqual(rules(root), []);
+	});
+
 	it('counts a test inside a skipped describe as skipped, and one after it as live', () => {
 		const root = project({
 			test: "describe.skip('group', () => {\n\tit('T-UNIT-001 a', () => {});\n});\n\nit('T-UNIT-002 b', () => {});\n",
@@ -178,6 +191,25 @@ describe('check', () => {
 		const found = rules(root);
 		assert.ok(found.includes('uncovered'));
 		assert.ok(found.includes('no-test'));
+	});
+});
+
+describe('kinds that share a suffix', () => {
+	it('excludeSuffix keeps a kind from claiming the files of a narrower kind', () => {
+		const shared = structuredClone(TEMPLATE) as typeof TEMPLATE & {
+			testCode: { kinds: Record<string, Record<string, unknown>> };
+		};
+		shared.testCode.kinds = {
+			UNIT: { description: 'unit', roots: ['src'], suffix: '.spec.ts', excludeSuffix: '.cmp.spec.ts', style: 'title' },
+			CMP: { description: 'component', roots: ['src'], suffix: '.cmp.spec.ts', style: 'title' }
+		};
+		const root = project({ test: "it('T-UNIT-001 a', () => {});\n", template: shared });
+		put(root, 'src/add.spec.ts', "it('T-UNIT-001 a', () => {});\n");
+		put(root, 'src/view.cmp.spec.ts', "it('T-CMP-001 view', () => {});\n");
+		put(root, 'specs/core/S-CORE-002.md', spec('S-CORE-002', 'implemented', ['T-CMP-001']));
+		writeIndex(root);
+		const found = check(root).filter((d) => d.rule === 'test-kind' || d.rule === 'test-duplicate');
+		assert.deepEqual(found, []);
 	});
 });
 
@@ -287,5 +319,18 @@ describe('commands', () => {
 		put(root, 'src/add.test.ts', '');
 		assert.equal(quiet(['--root', root, 'check']), 1);
 		assert.equal(quiet(['--root', root, 'next-test', 'NOPE']), 2);
+	});
+});
+
+describe('as a program', () => {
+	// /home is a symlink on some systems: the entry guard must compare real paths, or the program prints nothing
+	it('runs when started through a symlinked folder', () => {
+		const base = mkdtempSync(join(tmpdir(), 'afe-spec-'));
+		dirs.push(base);
+		const link = join(base, 'link');
+		symlinkSync(dirname(new URL(import.meta.url).pathname), link);
+		const root = project();
+		const out = execFileSync(process.execPath, [join(link, 'spec.ts'), '--root', root, 'check'], { encoding: 'utf8' });
+		assert.match(out, /spec check: ok/);
 	});
 });

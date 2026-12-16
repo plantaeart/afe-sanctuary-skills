@@ -38,7 +38,10 @@ const DEFAULTS = { hub: 0.25, hubTier: 'high' };
 /** The kind of test file `file` is, by the template's roots and suffixes; undefined when it is no test file. */
 export function kindOfFile(template: Template, file: string): string | undefined {
 	return Object.entries(template.testCode.kinds).find(
-		([, k]) => k.roots.some((r) => under(file, r)) && file.endsWith(k.suffix)
+		([, k]) =>
+			k.roots.some((r) => under(file, r)) &&
+			file.endsWith(k.suffix) &&
+			!(k.excludeSuffix && file.endsWith(k.excludeSuffix))
 	)?.[0];
 }
 

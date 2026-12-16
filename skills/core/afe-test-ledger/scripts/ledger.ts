@@ -2,7 +2,7 @@
 // The test ledger: which tests passed, which failed, and which passed results are stale because a file they depend on
 // changed (the test's own file, or a connection). `node ledger.ts [--root <project>] <command>`; plain node with type
 // stripping, no dependency. It needs the afe-spec skill installed next to it (spec codes, the dependency fingerprints).
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { codes as codeDefs, changedSince, plan, units } from './ledger-spec.ts';
@@ -180,5 +180,5 @@ function store(root: string, report: Report, results: [string, 'pass' | 'fail'][
 	for (const [id, status] of results) report.tests[id] = { status, at, file: now.tests[id]!.file, deps: now.tests[id]!.deps };
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
 	process.exitCode = main(process.argv.slice(2));

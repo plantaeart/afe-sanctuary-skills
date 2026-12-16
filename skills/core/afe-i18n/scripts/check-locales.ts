@@ -3,7 +3,7 @@
 // source language and the same message arguments: a missing key, an extra key, an empty value, a `{name}` the
 // translation dropped or renamed. Plain node with type stripping, no dependency, read-only.
 // Usage: node check-locales.ts <folder of <locale>.json files> [--source en]       exit 0 clean, 1 problems, 2 usage
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -129,5 +129,5 @@ export function main(argv: string[]): number {
 	}
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
 	process.exitCode = main(process.argv.slice(2));
