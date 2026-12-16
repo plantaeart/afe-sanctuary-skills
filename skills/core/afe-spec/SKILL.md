@@ -30,10 +30,13 @@ First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-t
 | `show <code>` | a spec in full, plus a line per related spec |
 | `impact [path...]` | specs whose `refs` cover the paths (default: files changed in git) |
 | `tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--json]` | the tests a change needs, chosen by the project's own import graph and spec `refs` (default paths: files changed in git); it lists them, the project's runner runs them. A file reached by most test files is a hub: only the files naming it run, plus high-risk tests (`--transitive` lifts that). Optional `select` block of the template: `hub`, `hubTier`, `full`, `extensions`, `roots` |
+| `units [--codes <T-code,...>] [--files]` | JSON: for each test, the units it depends on, each with an `own` and a `closure` fingerprint and a role (`own` its file and spec, `use` what it uses, `ref` the spec refs, `related` the related specs' files and refs). A unit is an exported symbol (`src/a.ts#foo`) or a whole file. A change to `foo` changes the closure of what uses `foo`, and nothing else. The `afe-test-ledger` skill reads it to know which passed tests are stale |
 | `audit [--all] [--drift] [--strict]` | coverage and drift, never a gate unless `--strict`: code and docs no spec lists in `refs`, specs with too many rules, a ref that changed after its spec (needs git), test files with no code, near-duplicate test titles. Optional `audit` block of the template: `maxRules`, `sharedRefs`, `similarTitle`, `sourceRoots`, `sourceExts`, `ignoreSuffixes`, `docsDir` |
 | `context <spec\|test\|path>` | one page: the rules, where each is proved (`file:lines`, so a test is read alone), refs, related specs |
 | `status <code> <status>` | moves a spec along the lifecycle; refused when not allowed or incomplete |
 | `remove <code> --reason "..." [--replaced-by <code>]` | tombstone; prints the tests no other spec names |
+
+Symbols (`units`) use the project's own TypeScript compiler API (its `node_modules`, or the folder in `SPEC_TYPESCRIPT`; nothing is installed); without it, or with `--files`, every unit is a whole file. Limits: no scope analysis (a shadowed name counts as a use: more tests rerun, never fewer), a class is one unit, dynamic imports and lookups by string are not seen, packages are not versioned, svelte, vue and json files are whole-file units.
 
 Run `check` after each spec edit and `index` after each change. `tests` reads quoted import paths from `.ts .js .svelte .vue` files (set `select.extensions` for others); it sees no dynamic imports, so a file nothing reaches is reported as covered by typecheck and lint only.
 

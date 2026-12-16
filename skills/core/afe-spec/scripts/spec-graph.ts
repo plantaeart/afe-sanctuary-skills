@@ -36,6 +36,8 @@ export interface Graph {
 	importers: ReadonlyMap<string, string[]>;
 	/** [folder, files that name that folder as a path]: a change under the folder reaches them. */
 	folders: readonly (readonly [string, string[]])[];
+	/** The project file or folder a quoted path names, read from the file `from`; undefined when it names none. */
+	resolve(from: string, literal: string): { file?: string; dir?: string } | undefined;
 }
 
 /** Every file under `dir`, as posix paths relative to `root`. */
@@ -56,21 +58,38 @@ export function listFiles(root: string, dir = '.'): string[] {
 	return out;
 }
 
-/** The `imports` of package.json that end in `/*` (`#lib/*` -> `./src/lib/*`): alias prefix -> folder. */
-function aliases(root: string): [prefix: string, folder: string][] {
-	const file = join(root, 'package.json');
-	if (!existsSync(file)) return [];
-	let imports: Record<string, unknown> = {};
+/** A JSON file that may hold comments and trailing commas (tsconfig); undefined when missing or unreadable. */
+function readJsonc(file: string): Record<string, unknown> | undefined {
+	if (!existsSync(file)) return undefined;
 	try {
-		imports = JSON.parse(readFileSync(file, 'utf8')).imports ?? {};
+		const text = readFileSync(file, 'utf8')
+			.replace(/("(?:[^"\\]|\\.)*")|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, (_, str: string) => str ?? '')
+			.replace(/,(\s*[}\]])/g, '$1');
+		return JSON.parse(text);
 	} catch {
-		return [];
+		return undefined;
 	}
-	return Object.entries(imports).flatMap(([key, target]) =>
-		key.endsWith('/*') && typeof target === 'string' && target.endsWith('/*')
-			? [[key.slice(0, -1), posix.normalize(target.slice(0, -1))] as [string, string]]
-			: []
-	);
+}
+
+/**
+ * Alias prefix -> folder, from the `imports` of package.json (`#lib/*` -> `./src/lib/*`) and the `paths` of tsconfig.json
+ * (`$lib/*` -> `src/lib/*`, relative to `baseUrl`); only the `prefix/*` -> `folder/*` form.
+ */
+function aliases(root: string): [prefix: string, folder: string][] {
+	const out: [string, string][] = [];
+	const add = (key: string, target: unknown, base = '.') => {
+		if (key.endsWith('/*') && typeof target === 'string' && target.endsWith('/*'))
+			out.push([key.slice(0, -1), posix.normalize(posix.join(base, target.slice(0, -1)))]);
+	};
+	const imports = (readJsonc(join(root, 'package.json'))?.imports ?? {}) as Record<string, unknown>;
+	for (const [key, target] of Object.entries(imports)) add(key, target);
+	const options = (readJsonc(join(root, 'tsconfig.json'))?.compilerOptions ?? {}) as {
+		baseUrl?: string;
+		paths?: Record<string, unknown>;
+	};
+	for (const [key, targets] of Object.entries(options.paths ?? {}))
+		add(key, Array.isArray(targets) ? targets[0] : undefined, options.baseUrl ?? '.');
+	return out;
 }
 
 /** The project-relative file or folder a string names from `from`, or undefined. */
@@ -81,8 +100,8 @@ function resolveLiteral(
 	dirs: ReadonlySet<string>,
 	alias: [string, string][]
 ): { file?: string; dir?: string } | undefined {
-	if (!PATHLIKE.test(literal)) return undefined;
 	const aliased = alias.find(([prefix]) => literal.startsWith(prefix));
+	if (!aliased && !PATHLIKE.test(literal)) return undefined;
 	const bases = aliased
 		? [posix.join(aliased[1], literal.slice(aliased[0].length))]
 		: literal.startsWith('.')
@@ -129,7 +148,13 @@ export function buildGraph(root: string, template: Template): Graph {
 		deps.set(file, [...named]);
 		for (const dep of named) importers.set(dep, [...(importers.get(dep) ?? []), file]);
 	}
-	return { files, deps, importers, folders: [...folders] };
+	return {
+		files,
+		deps,
+		importers,
+		folders: [...folders],
+		resolve: (from, literal) => resolveLiteral(from, literal, files, dirs, alias)
+	};
 }
 
 /** `path` is `rule` or a file under the folder `rule` (a trailing `/` marks a folder). */
