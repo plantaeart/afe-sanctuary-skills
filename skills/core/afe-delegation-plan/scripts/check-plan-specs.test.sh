@@ -5,12 +5,12 @@ set -uo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 script=$here/check-plan-specs.sh
-template=$here/../../afe-spec/templates/spec-template.json
+template=$here/../../afe-spec/templates/spec-template.yaml
 dir=$(mktemp -d)
 trap 'rm -rf -- "$dir"' EXIT
 project=$dir/project
 mkdir -p "$project/specs" "$project/src" "$project/plans/feat/specs/core"
-cp "$template" "$project/specs/spec-template.json"
+cp "$template" "$project/specs/spec-template.yaml"
 printf 'export const a = 1;\n' >"$project/src/a.ts"
 
 spec() { # code, rules text (the second rule is optional), status
@@ -89,12 +89,12 @@ rm -f "$project/specs/core/S-CORE-001.md" "$project/src/a.test.ts"
 # usage and crashes are never a PASS
 run plans/nope
 expect "a plan without specs is refused" 2
-mv "$project/specs/spec-template.json" "$dir/t.json"
+mv "$project/specs/spec-template.yaml" "$dir/t.yaml"
 spec S-CORE-001 >"$project/plans/feat/specs/core/S-CORE-001.md"
 run plans/feat
 expect "a checker that cannot start is a failure, not a pass" 1
 has "says so" "checker did not finish"
-mv "$dir/t.json" "$project/specs/spec-template.json"
+mv "$dir/t.yaml" "$project/specs/spec-template.yaml"
 run
 expect "no argument is a usage error" 2
 

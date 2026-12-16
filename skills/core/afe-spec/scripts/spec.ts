@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Spec-driven development of any project: `node spec.ts [--root <project>] <command>` (plain node with type stripping, no dependency).
-// The rules are data (specs/spec-template.json of the project); the method is the afe-spec skill. The library is spec-core.ts.
+// The rules are data (specs/spec-template.yaml of the project); the method is the afe-spec skill. The library is spec-core.ts.
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {

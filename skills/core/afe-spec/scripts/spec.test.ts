@@ -194,6 +194,39 @@ describe('check', () => {
 	});
 });
 
+describe('a YAML template', () => {
+	/** The test template as YAML text, with a comment (the reason to choose YAML). */
+	const yaml = (t: object) =>
+		`# the rules\n${Object.entries(t)
+			.map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+			.join('\n')}\n`;
+
+	it('is read from specs/spec-template.yaml, and the folder check does not take it for a stray file', () => {
+		const root = project();
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', yaml(TEMPLATE));
+		writeIndex(root);
+		assert.deepEqual(check(root), []);
+		assert.match(readFileSync(join(root, 'specs/INDEX.md'), 'utf8'), /rules are in `specs\/spec-template\.yaml`/);
+	});
+
+	it('refuses two templates at once, and names the file of an invalid one', () => {
+		const root = project();
+		put(root, 'specs/spec-template.yaml', yaml(TEMPLATE));
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml and specs\/spec-template\.json/);
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', 'specCode: nope\n');
+		assert.throws(() => loadTemplate(root), /specs\/spec-template\.yaml is invalid/);
+	});
+
+	it('reports a YAML syntax error with the file and the line', () => {
+		const root = project();
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', 'a: 1\nb: &anchor 2\n');
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml: yaml line 2/);
+	});
+});
+
 describe('kinds that share a suffix', () => {
 	it('excludeSuffix keeps a kind from claiming the files of a narrower kind', () => {
 		const shared = structuredClone(TEMPLATE) as typeof TEMPLATE & {
@@ -217,12 +250,12 @@ describe('template', () => {
 	it('ships a default that the checker accepts, and a Godot one in its own skill', () => {
 		const here = dirname(new URL(import.meta.url).pathname);
 		for (const file of [
-			join(here, '../templates/spec-template.json'),
+			join(here, '../templates/spec-template.yaml'),
 			join(here, '../../../domain/afe-godot-spec/templates/spec-template.json')
 		]) {
 			const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
 			dirs.push(root);
-			put(root, 'specs/spec-template.json', readFileSync(file, 'utf8'));
+			put(root, `specs/spec-template.${file.split('.').pop()}`, readFileSync(file, 'utf8'));
 			assert.doesNotThrow(() => loadTemplate(root), file);
 			writeIndex(root);
 			assert.deepEqual(check(root), [], file);
@@ -232,7 +265,7 @@ describe('template', () => {
 	it('is required to be there and valid', () => {
 		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
 		dirs.push(root);
-		assert.throws(() => loadTemplate(root), /spec-template\.json/);
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml/);
 	});
 
 	it('requires every test kind to say how its tests are found', () => {
