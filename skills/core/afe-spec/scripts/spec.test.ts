@@ -195,6 +195,39 @@ describe('check', () => {
 	});
 });
 
+describe('a template key the tool does not know', () => {
+	const tooled = (extra: object) => () => project({ template: { ...TEMPLATE, ...extra } });
+
+	it('is refused at the top level, in select, in the shell rule, in audit and in a runner', () => {
+		assert.throws(tooled({ version: 1 }), /template: unknown key version/);
+		assert.throws(tooled({ select: { hubdata: ['src/'] } }), /select: unknown key hubdata/);
+		assert.throws(tooled({ select: { shell: { path: ['a'] } } }), /select\.shell: unknown key path/);
+		assert.throws(tooled({ audit: { maxRule: 3 } }), /audit: unknown key maxRule/);
+		const unit = { command: ['node'] };
+		assert.throws(tooled({ runners: { unit: { ...unit, byCodes: ['x'] } } }), /runners\.unit: unknown key byCodes/);
+		assert.throws(tooled({ runners: { unit: { ...unit, groups: { a: { rest: true, file: [] } } } } }), /runners\.unit\.groups\.a: unknown key file/);
+		assert.throws(tooled({ runners: { unit: { ...unit, prepare: { command: ['x'], skip: 'A' } } } }), /runners\.unit\.prepare: unknown key skip/);
+	});
+
+	it('names the keys that are allowed', () => {
+		assert.throws(tooled({ select: { e2e: ['tests/'] } }), /allowed: hub, hubTier/);
+	});
+});
+
+describe('a test kind without a style', () => {
+	it('is read as title style: the code opens a quoted title', () => {
+		const kinds = { UNIT: { description: 'unit', roots: ['src'], suffix: '.test.ts' } };
+		const root = project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } } });
+		assert.equal(loadTemplate(root).testCode.kinds.UNIT!.style, 'title');
+		assert.deepEqual(check(root), []);
+	});
+
+	it('refuses an unknown style', () => {
+		const kinds = { UNIT: { description: 'unit', roots: ['src'], suffix: '.test.ts', style: 'regex' } };
+		assert.throws(() => project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } } }), /style\?: title\|name/);
+	});
+});
+
 describe('keys sections', () => {
 	const withErrors = (source?: string[]) => ({
 		...TEMPLATE,
@@ -314,16 +347,6 @@ describe('template', () => {
 		assert.throws(() => loadTemplate(root), /spec-template\.yaml/);
 	});
 
-	it('requires every test kind to say how its tests are found', () => {
-		const bad = structuredClone(TEMPLATE) as typeof TEMPLATE & {
-			testCode: { kinds: Record<string, Record<string, unknown>> };
-		};
-		delete bad.testCode.kinds.UNIT!.style;
-		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
-		dirs.push(root);
-		put(root, 'specs/spec-template.json', JSON.stringify(bad));
-		assert.throws(() => loadTemplate(root), /style/);
-	});
 });
 
 describe('commands', () => {

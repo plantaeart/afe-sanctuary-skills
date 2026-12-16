@@ -57,6 +57,11 @@ export interface Template {
 				style: TestStyle;
 				/** The key of `runners` that runs this kind's files. */
 				runner?: string;
+				/**
+				 * Only files ending like this are run; the other files of the kind (shared helpers) define tests that run
+				 * through the files that import them.
+				 */
+				runSuffix?: string;
 			}
 		>;
 	};
@@ -297,12 +302,13 @@ export function loadTemplate(root: string): Template {
 					Id.test(name) &&
 					typeof kind.suffix === 'string' &&
 					(kind.excludeSuffix === undefined || typeof kind.excludeSuffix === 'string') &&
-					STYLES.includes(String(kind.style)) &&
+					(kind.runSuffix === undefined || typeof kind.runSuffix === 'string') &&
+					(kind.style === undefined || STYLES.includes(String(kind.style))) &&
 					Array.isArray(kind.roots) &&
 					kind.roots.length > 0
 				);
 			}),
-		`testCode.kinds: { KIND: { roots: [folders], suffix, excludeSuffix?, style: ${STYLES.join('|')} } } with uppercase KIND ids`
+		`testCode.kinds: { KIND: { roots: [folders], suffix, excludeSuffix?, style?: ${STYLES.join('|')} (default title) } } with uppercase KIND ids`
 	);
 	const levels = record(t.risk).levels;
 	need(
@@ -349,7 +355,15 @@ export function loadTemplate(root: string): Template {
 			(audit.docsDir === undefined || typeof audit.docsDir === 'string'),
 		'audit: { maxRules, sharedRefs, similarTitle: numbers; sourceRoots, sourceExts, ignoreSuffixes: lists of strings; docsDir: a folder } (every key optional)'
 	);
+	const only = (where: string, value: unknown, allowed: string[]) => {
+		const extra = Object.keys(record(value)).filter((k) => !allowed.includes(k));
+		need(!extra.length, `${where}: unknown key ${extra.join(', ')} (allowed: ${allowed.join(', ')})`);
+	};
+	only('template', t, ['specCode', 'types', 'statuses', 'testCode', 'runners', 'risk', 'sections', 'frontmatter', 'select', 'audit']);
 	const select = record(t.select);
+	only('select', select, ['hub', 'hubTier', 'hubData', 'hubDataTier', 'full', 'harness', 'ordered', 'shell', 'extensions', 'roots']);
+	only('select.shell', select.shell, ['paths', 'tier', 'fallback', 'kinds']);
+	only('audit', t.audit, ['maxRules', 'sharedRefs', 'similarTitle', 'sourceRoots', 'sourceExts', 'ignoreSuffixes', 'docsDir']);
 	const strings = (value: unknown) =>
 		value === undefined || (Array.isArray(value) && value.every((v) => typeof v === 'string'));
 	const isLevel = (value: unknown) => value === undefined || (Array.isArray(levels) && levels.includes(value));
@@ -385,6 +399,9 @@ export function loadTemplate(root: string): Template {
 		const r = record(value);
 		const prepare = record(r.prepare);
 		const groups = Object.values(record(r.groups)).map(record);
+		only(`runners.${name}`, r, ['command', 'byCode', 'env', 'prepare', 'groups']);
+		only(`runners.${name}.prepare`, r.prepare, ['command', 'skipIfEnv', 'then']);
+		for (const [group, g] of Object.entries(record(r.groups))) only(`runners.${name}.groups.${group}`, g, ['files', 'rest', 'env']);
 		need(
 			isCommand(r.command) &&
 				(r.byCode === undefined || (isCommand(r.byCode) && r.byCode.includes('{pattern}'))) &&
@@ -408,6 +425,7 @@ export function loadTemplate(root: string): Template {
 		);
 	}
 	for (const [name, kind] of Object.entries(kinds)) {
+		only(`testCode.kinds.${name}`, kind, ['description', 'roots', 'suffix', 'excludeSuffix', 'runSuffix', 'style', 'runner']);
 		const runner = record(kind).runner;
 		need(
 			runner === undefined || (typeof runner === 'string' && Object.hasOwn(runners, runner)),
@@ -420,7 +438,9 @@ export function loadTemplate(root: string): Template {
 		'frontmatter: { titleMax, summaryMax }'
 	);
 	if (problems.length) throw new Error(`${TEMPLATE_FILE} is invalid:\n  ${problems.join('\n  ')}`);
-	return parsed as Template;
+	const template = parsed as Template; // validated above
+	for (const kind of Object.values(template.testCode.kinds)) kind.style ??= 'title';
+	return template;
 }
 
 function parseItem(line: string, at: number, acceptance: boolean, token: RegExp): Item {

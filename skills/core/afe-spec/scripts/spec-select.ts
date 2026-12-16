@@ -92,7 +92,13 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 	const full = rules.full ?? [];
 	const ordered = rules.ordered ?? [];
 
-	const testFiles = [...g.files].filter((f) => kindOfFile(template, f)).sort();
+	/** A test file the runner can be given: a file of a kind with a `runSuffix` that lacks it only defines tests. */
+	const runnable = (file: string): boolean => {
+		const kind = kindOfFile(template, file);
+		const run = kind && template.testCode.kinds[kind]?.runSuffix;
+		return !!kind && (!run || file.endsWith(run));
+	};
+	const testFiles = [...g.files].filter(runnable).sort();
 	const wanted = (file: string) => !kinds || kinds.includes(kindOfFile(template, file) ?? '');
 	const whole = new Set<string>();
 	const codeSel = new Set<string>();
@@ -125,12 +131,12 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 			const entry = (rules.shell?.paths ?? []).some((r) => under(path, r));
 			if (entry) addShell(`${path} is an app entry point`);
 			const exists = g.files.has(path);
-			let reach = exists ? [...reaching(g, [path])].filter((f) => kindOfFile(template, f)) : [];
+			let reach = exists ? [...reaching(g, [path])].filter(runnable) : [];
 			if (!opts.transitive && reach.length > hubShare * testFiles.length) {
 				// A hub is reached by too many test files to run them all: the files that name it, and the tests of the
 				// hub's tier and above among the ones that reach it through others.
 				const wide = new Set(reach);
-				reach = [...reaching(g, [path], true)].filter((f) => kindOfFile(template, f));
+				reach = [...reaching(g, [path], true)].filter(runnable);
 				const named = new Set(reach);
 				const limit = hubLimitOf(path);
 				const kept = tests.filter(
@@ -167,9 +173,17 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 	for (const code of [...codeSel].sort()) {
 		const def = tests.find((d) => d.code === code && !d.pending);
 		if (!def || !wanted(def.file) || !inTier(code)) continue;
-		const at = byFile.get(def.file) ?? { kind: def.kind, file: def.file, codes: [], whole: false };
-		if (!at.whole && !at.codes.includes(code)) at.codes.push(code);
-		byFile.set(def.file, at);
+		// A test defined in a helper runs inside the files of its kind that import the helper.
+		const homes = runnable(def.file)
+			? [def.file]
+			: [...reaching(g, [def.file])].filter((f) => runnable(f) && kindOfFile(template, f) === def.kind);
+		if (!homes.length)
+			notes.push(`${code} is defined in ${def.file}, which no file that runs imports: it does not run`);
+		for (const file of homes) {
+			const at = byFile.get(file) ?? { kind: def.kind, file, codes: [], whole: false };
+			if (!at.whole && !at.codes.includes(code)) at.codes.push(code);
+			byFile.set(file, at);
+		}
 	}
 	// A file whose tests need the ones before them, or any file with `whole`, runs as it is.
 	for (const s of byFile.values())

@@ -253,6 +253,44 @@ describe('testRange', () => {
 	});
 });
 
+describe('a test kind with a `runSuffix`', () => {
+	/** e2e/helper.ts defines T-E2E-001 and imports src/a.ts; e2e/a.e2e.ts imports the helper; e2e/b.e2e.ts is alone. */
+	function withHelper(): string {
+		const root = base();
+		const t = template();
+		const kinds = { ...t.testCode.kinds, E2E: { ...t.testCode.kinds.E2E, suffix: '.ts', runSuffix: '.e2e.ts' } };
+		put(root, 'specs/spec-template.json', JSON.stringify({ ...t, testCode: { ...t.testCode, kinds } }));
+		put(root, 'e2e/helper.ts', "import { a } from '../src/a.ts';\nexport const shared = () => it('T-E2E-001 shared', () => a);\n");
+		put(root, 'e2e/a.e2e.ts', "import { shared } from './helper.ts';\nshared();\nit('T-E2E-002 own', () => 1);\n");
+		put(root, 'e2e/b.e2e.ts', "it('T-E2E-003 b', () => 1);\n");
+		return root;
+	}
+	const e2eFiles = (p: Plan) => files(p).filter((f) => f.startsWith('e2e/'));
+
+	it('a change reaching a helper selects the files that run it, never the helper', () => {
+		assert.deepEqual(e2eFiles(plan(withHelper(), ['src/a.ts'])), ['e2e/a.e2e.ts']);
+	});
+
+	it('a test defined in a helper runs by code inside the files that import it', () => {
+		const root = withHelper();
+		put(root, 'docs/x.md', 'x\n');
+		put(root, 'specs/core/S-CORE-001.md', spec(1, ['docs/x.md'], ['T-E2E-001']));
+		const p = plan(root, ['docs/x.md']);
+		assert.deepEqual(p.tests.filter((t) => t.kind === 'E2E').map((t) => [t.file, t.codes, t.whole]), [['e2e/a.e2e.ts', ['T-E2E-001'], false]]);
+	});
+
+	it('--all selects the files that run, and says so when a helper test has no file to run in', () => {
+		const root = withHelper();
+		assert.deepEqual(e2eFiles(plan(root, [], { all: true })), ['e2e/a.e2e.ts', 'e2e/b.e2e.ts']);
+		put(root, 'e2e/lonely.ts', "it('T-E2E-009 lonely', () => 1);\n");
+		put(root, 'docs/y.md', 'y\n');
+		put(root, 'specs/core/S-CORE-002.md', spec(2, ['docs/y.md'], ['T-E2E-009']));
+		const p = plan(root, ['docs/y.md']);
+		assert.deepEqual(e2eFiles(p), []);
+		assert.match(p.notes.join('\n'), /T-E2E-009 is defined in e2e\/lonely\.ts, which no file that runs imports/);
+	});
+});
+
 describe('rules a project declares in `select`', () => {
 	const e2e = (root: string) => {
 		put(root, 'e2e/a.e2e.ts', "it('T-E2E-001 a', () => 1);\n");
