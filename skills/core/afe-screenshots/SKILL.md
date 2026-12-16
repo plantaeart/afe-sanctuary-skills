@@ -41,13 +41,15 @@ bash $S/tui.sh --gif                          # every demo GIF
 
 The app runs in tmux inside a sandbox under `/tmp` (the only place the runner empties), the project's `.agents/screenshots/tui.sh` scripts the keys, and `render-ansi.py` draws each captured screen. Fonts are configurable (`SHOTS_FONT_DIR`, `SHOTS_TEXT_FONTS`, `SHOTS_BOLD_FONT`, `SHOTS_EMOJI_FONT`); without them Pillow's own font is used.
 
-## The rule
+## The rule (a gate, not an extra)
 
-After every change that can alter what the user sees: add or update the scene that shows it, run it, and **open the pictures yourself** (read each PNG, never judge from the file list). Look for clipped or overflowing content, horizontal scrollbars, unreadable text on dark or light, wrong state, content below the fold (scroll in the scene and snap that too), missing glyphs.
+A change that can alter what the user sees (a feature, a fix or a refactor touching a screen, a component, a style, a text) is **not done** until its pictures were taken and looked at: green tests, typecheck and lint do not replace it, and "the tests cover it" is not a reason to skip. Do not wait to be asked, and do not hand over first and offer the pictures later. Add or update the scene that shows it, run it, and **open the pictures yourself** (read each PNG, never judge from the file list). Look for clipped or overflowing content, horizontal scrollbars, unreadable text on dark or light, wrong state, content below the fold (scroll in the scene and snap that too), missing glyphs.
 
 - **Default: every desktop picture of the changed scenes, dark and light** (`--variants dark-desktop,light-desktop`). Open all of them, not a sample.
 - **Any layout change, or when the user says responsiveness matters or "check all formats"**: all six variants, every one opened.
 - A fix for a layout bug: also the variant where the user saw it.
+- If the pictures show something wrong or noisy, fix it and take them again; report what you changed because of them.
+- A state the default start cannot reach (another login mode, seeded users, a feature flag) gets its own start option in the project's config and a scene flagged for it. Never skip the scene, and never judge that state from a test alone.
 - In the hand-over say which pictures you opened and what you saw, and name any you generated but did not open. Never write "checked with screenshots" for pictures you did not look at.
 
 ## Safety
