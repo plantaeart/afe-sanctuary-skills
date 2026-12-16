@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
 	check,
+	changedPaths,
 	impact,
 	loadTemplate,
 	newSpec,
@@ -365,5 +366,23 @@ describe('as a program', () => {
 		const root = project();
 		const out = execFileSync(process.execPath, [join(link, 'spec.ts'), '--root', root, 'check'], { encoding: 'utf8' });
 		assert.match(out, /spec check: ok/);
+	});
+});
+
+describe('changed paths against a ref', () => {
+	const identity = { GIT_AUTHOR_NAME: 't', GIT_COMMITTER_NAME: 't', GIT_AUTHOR_EMAIL: ['t', 'example.invalid'].join('@'), GIT_COMMITTER_EMAIL: ['t', 'example.invalid'].join('@') };
+	const git = (root: string, ...args: string[]) => execFileSync('git', args, { cwd: root, env: { ...process.env, ...identity }, stdio: 'pipe' });
+
+	it('lists what differs from the ref plus untracked files, and refuses a ref that git would read as an option', () => {
+		const root = project();
+		git(root, 'init', '-q', '-b', 'main');
+		git(root, 'add', '-A');
+		git(root, 'commit', '-q', '-m', 'one');
+		put(root, 'src/add.ts', 'export const add = 2;\n');
+		git(root, 'commit', '-q', '-am', 'two');
+		put(root, 'notes.txt', 'new\n');
+		assert.deepEqual(changedPaths(root, 'HEAD~1'), ['notes.txt', 'src/add.ts']);
+		assert.deepEqual(changedPaths(root), ['notes.txt']);
+		assert.throws(() => changedPaths(root, '--output=x'), /takes a git ref/);
 	});
 });

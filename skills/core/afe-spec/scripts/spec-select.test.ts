@@ -252,3 +252,84 @@ describe('testRange', () => {
 		assert.deepEqual(testRange(root, 't.py', 1, 'name'), [1, 4]);
 	});
 });
+
+describe('rules a project declares in `select`', () => {
+	const e2e = (root: string) => {
+		put(root, 'e2e/a.e2e.ts', "it('T-E2E-001 a', () => 1);\n");
+		put(root, 'e2e/b.e2e.ts', "it('T-E2E-002 b', () => 1);\n");
+		put(root, 'specs/core/S-CORE-001.md', spec(1, ['docs/a.md'], ['T-E2E-001'], 'high'));
+		put(root, 'specs/core/S-CORE-002.md', spec(2, ['docs/b.md'], ['T-E2E-002']));
+	};
+	const shape = (p: Plan) => p.tests.map((t) => [t.file, t.codes, t.whole]);
+
+	it('an app entry point runs the tests of the listed kinds at the listed risk and above', () => {
+		const root = base({ hub: 1, shell: { paths: ['src/entry.ts'], tier: 'high', kinds: ['E2E'] } });
+		put(root, 'src/entry.ts', 'export const entry = 1;\n');
+		e2e(root);
+		const p = plan(root, ['src/entry.ts']);
+		assert.deepEqual(shape(p), [['e2e/a.e2e.ts', ['T-E2E-001'], false]]);
+		assert.match(p.notes.join('\n'), /src\/entry\.ts is an app entry point/);
+	});
+
+	it('a file under `fallback` that no test and no spec reaches is treated like an entry point', () => {
+		const root = base({ hub: 1, shell: { paths: [], tier: 'high', fallback: ['src/routes/'], kinds: ['E2E'] } });
+		put(root, 'src/routes/api.ts', 'export const api = 1;\n');
+		e2e(root);
+		const p = plan(root, ['src/routes/api.ts']);
+		assert.deepEqual(shape(p), [['e2e/a.e2e.ts', ['T-E2E-001'], false]]);
+		assert.match(p.notes.join('\n'), /no test or spec reaches src\/routes\/api\.ts, a route/);
+	});
+
+	it('a change to the harness of a kind runs every test file of that kind, whole', () => {
+		const root = base({ hub: 1, harness: { E2E: ['e2e/fixtures/'] } });
+		put(root, 'e2e/fixtures/x.json', '{}\n');
+		e2e(root);
+		const p = plan(root, ['e2e/fixtures/x.json']);
+		assert.deepEqual(shape(p), [
+			['e2e/a.e2e.ts', ['T-E2E-001'], true],
+			['e2e/b.e2e.ts', ['T-E2E-002'], true]
+		]);
+		assert.match(p.notes.join('\n'), /harness of E2E changed/);
+	});
+
+	it('a file in `ordered`, or any file with `whole`, runs whole even when only some of its tests were chosen', () => {
+		const root = base({ hub: 1, ordered: ['src/d.test.ts'] });
+		put(root, 'src/d.test.ts', "it('T-UNIT-004 d', () => 1);\nit('T-UNIT-005 e', () => 1);\n");
+		put(root, 'specs/core/S-CORE-001.md', spec(1, ['docs/rules.md'], ['T-UNIT-004', 'T-UNIT-001']));
+		assert.deepEqual(
+			shape(plan(root, ['docs/rules.md'])),
+			[
+				['src/b.test.ts', ['T-UNIT-001'], false],
+				['src/d.test.ts', ['T-UNIT-004', 'T-UNIT-005'], true]
+			]
+		);
+		assert.deepEqual(shape(plan(root, ['docs/rules.md'], { whole: true })), [
+			['src/b.test.ts', ['T-UNIT-001'], true],
+			['src/d.test.ts', ['T-UNIT-004', 'T-UNIT-005'], true]
+		]);
+	});
+
+	it('a hub under `hubData` keeps only the tests of `hubDataTier` and above among the files that reach it indirectly', () => {
+		const hub = (extra: object) => {
+			const root = base({ hub: 0.5, hubTier: 'high', ...extra });
+			put(root, 'src/k.ts', 'export const k = 1;\n');
+			put(root, 'src/a.ts', "import { k } from './k.ts';\nexport const a = k;\n");
+			put(root, 'src/c.ts', "import { k } from './k.ts';\nexport const c = k;\n");
+			put(root, 'specs/core/S-CORE-001.md', spec(1, ['src/nothing.ts'], ['T-UNIT-001'], 'high'));
+			put(root, 'specs/core/S-CORE-002.md', spec(2, ['src/nothing.ts'], ['T-UNIT-003'], 'critical'));
+			return plan(root, ['src/k.ts']).tests.flatMap((t) => t.codes);
+		};
+		assert.deepEqual(hub({}), ['T-UNIT-001', 'T-UNIT-003']);
+		assert.deepEqual(hub({ hubData: ['src/k.ts'], hubDataTier: 'critical' }), ['T-UNIT-003']);
+	});
+
+	it('refuses a rule that names an unknown risk level or kind', () => {
+		const bad = (select: object) => {
+			const root = base(select);
+			return () => plan(root, ['src/a.ts']);
+		};
+		assert.throws(bad({ shell: { paths: [], tier: 'urgent', kinds: ['E2E'] } }), /select\.shell\.tier/);
+		assert.throws(bad({ shell: { paths: [], tier: 'high', kinds: ['NOPE'] } }), /select\.shell: /);
+		assert.throws(bad({ harness: { NOPE: ['x/'] } }), /select\.harness/);
+	});
+});

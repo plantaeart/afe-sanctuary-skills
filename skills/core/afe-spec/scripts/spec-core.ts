@@ -67,8 +67,21 @@ export interface Template {
 		hub?: number;
 		/** The tests of this risk level and above among the others that reach a hub also run (default `high`). */
 		hubTier?: string;
+		/** A hub under one of these paths (catalogues, constants, enums: a change there is rarely logic) takes `hubDataTier`. */
+		hubData?: string[];
+		hubDataTier?: string;
 		/** A change to one of these paths selects every test (lockfile, root config). */
 		full?: string[];
+		/** Per test kind, paths whose change can break any test of that kind (its fixtures, its servers): all of them run. */
+		harness?: Record<string, string[]>;
+		/** Test files whose tests need an earlier test of the same file: a run by code runs the whole file. */
+		ordered?: string[];
+		/**
+		 * The app's entry points: every feature is wired through them, so a change there runs the tests of `kinds` (default
+		 * every kind) at risk `tier` and above (default the first level), on top of what the refs select. A file under
+		 * `fallback` that no test and no spec reaches (a route) is treated the same.
+		 */
+		shell?: { paths?: string[]; tier?: string; fallback?: string[]; kinds?: string[] };
 		/** File extensions read for imports (default: the JS family, svelte, vue). */
 		extensions?: string[];
 		/** Only files under these folders are read for imports (default: the whole project). */
@@ -316,15 +329,28 @@ export function loadTemplate(root: string): Template {
 	const select = record(t.select);
 	const strings = (value: unknown) =>
 		value === undefined || (Array.isArray(value) && value.every((v) => typeof v === 'string'));
+	const isLevel = (value: unknown) => value === undefined || (Array.isArray(levels) && levels.includes(value));
 	need(
 		(select.hub === undefined ||
 			(typeof select.hub === 'number' && select.hub >= 0 && select.hub <= 1)) &&
-			(select.hubTier === undefined ||
-				(Array.isArray(levels) && levels.includes(select.hubTier))) &&
+			isLevel(select.hubTier) &&
+			isLevel(select.hubDataTier) &&
 			strings(select.full) &&
+			strings(select.hubData) &&
+			strings(select.ordered) &&
 			strings(select.extensions) &&
 			strings(select.roots),
-		'select: { hub: 0..1, hubTier: a risk level, full, extensions, roots: lists of strings } (every key optional)'
+		'select: { hub: 0..1, hubTier and hubDataTier: a risk level, full, hubData, ordered, extensions, roots: lists of strings } (every key optional)'
+	);
+	const shell = record(select.shell);
+	need(isLevel(shell.tier), `select.shell.tier must be one of the risk levels (${Array.isArray(levels) ? levels.join(', ') : ''})`);
+	need(
+		strings(shell.paths) && strings(shell.fallback) && strings(shell.kinds) && (shell.kinds as string[] | undefined ?? []).every((k) => kindNames.includes(k)),
+		`select.shell: { paths, fallback: lists of paths; kinds: test kinds (${kindNames.join(', ')}); tier: a risk level }`
+	);
+	need(
+		Object.entries(record(select.harness)).every(([kind, paths]) => kindNames.includes(kind) && strings(paths)),
+		`select.harness: { <test kind>: [paths] } with a kind of ${kindNames.join(', ')}`
 	);
 	const frontmatter = record(t.frontmatter);
 	need(
@@ -1152,9 +1178,10 @@ export function impact(root: string, paths: string[]): { path: string; specs: st
 }
 
 /** Files git sees changed in `root` (edited or untracked), paths relative to `root`. */
-export function changedPaths(root: string): string[] {
+export function changedPaths(root: string, base = 'HEAD'): string[] {
+	if (base.startsWith('-')) throw new Error(`--base takes a git ref, not ${base}`);
 	const opts = { cwd: root, encoding: 'utf8' } as const;
-	const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--relative'], opts)
+	const changed = execFileSync('git', ['diff', '--name-only', base, '--relative'], opts)
 		.split('\n')
 		.filter(Boolean);
 	const untracked = execFileSync('git', ['ls-files', '--others', '--exclude-standard'], opts)
