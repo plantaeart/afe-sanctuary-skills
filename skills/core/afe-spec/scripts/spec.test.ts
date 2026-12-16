@@ -10,13 +10,13 @@ import {
 	check,
 	impact,
 	loadTemplate,
-	main,
 	newSpec,
 	nextTestCode,
 	removeSpec,
 	setStatus,
 	writeIndex
-} from './spec.ts';
+} from './spec-core.ts';
+import { main } from './spec.ts';
 
 const TEMPLATE = {
 	specCode: { prefix: 'S', minDigits: 3 },

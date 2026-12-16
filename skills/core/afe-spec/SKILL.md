@@ -29,10 +29,12 @@ First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-t
 | `next-test <KIND>` | the next free test code of a kind |
 | `show <code>` | a spec in full, plus a line per related spec |
 | `impact [path...]` | specs whose `refs` cover the paths (default: files changed in git) |
+| `tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--json]` | the tests a change needs, chosen by the project's own import graph and spec `refs` (default paths: files changed in git); it lists them, the project's runner runs them. A file reached by most test files is a hub: only the files naming it run, plus high-risk tests (`--transitive` lifts that). Optional `select` block of the template: `hub`, `hubTier`, `full`, `extensions`, `roots` |
+| `context <spec\|test\|path>` | one page: the rules, where each is proved (`file:lines`, so a test is read alone), refs, related specs |
 | `status <code> <status>` | moves a spec along the lifecycle; refused when not allowed or incomplete |
 | `remove <code> --reason "..." [--replaced-by <code>]` | tombstone; prints the tests no other spec names |
 
-Run `check` after each spec edit and `index` after each change.
+Run `check` after each spec edit and `index` after each change. `tests` reads quoted import paths from `.ts .js .svelte .vue` files (set `select.extensions` for others); it sees no dynamic imports, so a file nothing reaches is reported as covered by typecheck and lint only.
 
 ## What a spec is
 
