@@ -33,6 +33,7 @@ const USAGE = `usage: node spec.ts [--root <project>] <command>
                            the tests a change needs: test files that reach the paths through imports, then the tests of
                            the specs covering them (default paths: files changed in git); lists, never runs
   context <spec|test|path> one page: the rules, where each is proved (file:lines), refs, related specs
+  codes                    JSON: every test code a test file defines, with its file, kind and whether it is skipped
   units [--codes <T-code,T-code>] [--files]
                            JSON: for each test, the units it depends on (its file and spec, what it uses, the spec refs,
                            related specs) with an own and a closure fingerprint; symbol precision when the project's
@@ -128,6 +129,15 @@ export function main(argv: string[]): number {
 				console.log(json ? JSON.stringify(plan, null, 2) : renderPlan(plan).trimEnd());
 				return 0;
 			}
+			case 'codes':
+				console.log(
+					JSON.stringify(
+						loadProject(root).tests.map(({ code, file, kind, pending }) => ({ code, file, kind, pending })),
+						null,
+						2
+					)
+				);
+				return 0;
 			case 'units': {
 				const files = rest.includes('--files');
 				if (files) rest.splice(rest.indexOf('--files'), 1);

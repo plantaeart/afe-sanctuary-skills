@@ -3,7 +3,8 @@
 // A dependency is a unit (see spec-symbols.ts) with a role:
 //   own      the test's file and the spec(s) that name it: a change there is a change to the test itself;
 //   use      what the test file uses of the project (symbols, or files without TypeScript);
-//   ref      the `refs` of the spec(s) that name it: the code the spec describes;
+//   ref      the `refs` of the spec(s) that name it: the code the spec describes. A ref file the test already uses
+//            (through its symbols) is left out: those symbols track it more closely than the whole file would;
 //   related  the spec files and refs of the specs they list in `related`: a connection, never the test's own.
 // A reader compares two reports: `own` differs -> the unit itself changed; only `closure` differs -> something it
 // uses changed (a connection).
@@ -64,7 +65,9 @@ export function unitsFor(project: Project, opts: UnitsOptions = {}): UnitsReport
 		const specs = project.specs.filter((s) => live(s) && namedTests(s).includes(code));
 		for (const s of specs) add('own', alone(index.fileUnit(s.file)));
 		for (const u of index.usedBy(def.file)) add('use', u);
-		for (const s of specs) for (const ref of s.fm!.refs) add('ref', index.refUnit(ref));
+		const usedFiles = new Set(deps.filter((d) => d.role === 'use').map((d) => d.unit.split('#')[0]));
+		for (const s of specs)
+			for (const ref of s.fm!.refs) if (!usedFiles.has(ref)) add('ref', index.refUnit(ref));
 		for (const s of specs)
 			for (const rel of s.fm!.related) {
 				const other = project.specs.find((x) => x.fm?.code === rel && live(x));

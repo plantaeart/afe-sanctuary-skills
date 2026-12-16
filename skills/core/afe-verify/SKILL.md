@@ -43,6 +43,8 @@ It prints `PASS|FAIL|SKIP <step> (Ns)` per step, then the first failure's log li
 
 Never: the whole suite after each edit, the full gate after a partial fix, the whole e2e suite to check one test. A typecheck after any type or shape change names every broken fixture at once. Long runs go to the background with output in a log: do other work meanwhile instead of polling.
 
+With specs and test codes (`afe-spec`), `afe-test-ledger` remembers what passed: it lists the failed and stale tests to rerun in rungs 1 and 2, skips the ones that passed and did not change, and exits 0 when every test in scope is done. Use it when a branch has many changes.
+
 **The project picks the tests, not you.** "The tests related to my change", chosen by hand, is not rung 1: it misses the tests that name what you touched without importing it (a count, a list of modules, a registry) and the lint of files you did not think of. Rung 1 is the project's own selection command (changed files to tests); with none, run the whole unit suite once before handing over. A change that adds an item to a shared list, registry or enum is the classic miss: run the tests that name that list.
 
 **Rung 3 is not optional before a push or a PR.** CI runs the whole gate, so the full gate must have passed on the final tree (a project's gate often caches passes per step: use that). "I ran the related tests" is not a reason to skip it. If you really cannot run it, say so before pushing, not after CI is red.

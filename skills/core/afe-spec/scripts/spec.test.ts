@@ -254,6 +254,22 @@ describe('commands', () => {
 		assert.match(readFileSync(join(root, 'specs/core/S-CORE-001.md'), 'utf8'), /status: removed/);
 	});
 
+	it('codes lists every test code with its file, kind and skipped flag, as JSON', () => {
+		const root = project({ test: "it('T-UNIT-001 a', () => {});\nit.skip('T-UNIT-002 b', () => {});\n" });
+		const lines: string[] = [];
+		const log = console.log;
+		console.log = (s: string) => void lines.push(s);
+		try {
+			assert.equal(main(['--root', root, 'codes']), 0);
+		} finally {
+			console.log = log;
+		}
+		assert.deepEqual(JSON.parse(lines.join('\n')), [
+			{ code: 'T-UNIT-001', file: 'src/add.test.ts', kind: 'UNIT', pending: false },
+			{ code: 'T-UNIT-002', file: 'src/add.test.ts', kind: 'UNIT', pending: true }
+		]);
+	});
+
 	it('main returns 0 when clean, 1 on problems, 2 on a refused command', () => {
 		const root = project();
 		const quiet = (args: string[]) => {

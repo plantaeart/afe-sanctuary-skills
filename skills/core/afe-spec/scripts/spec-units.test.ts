@@ -193,6 +193,15 @@ describe('symbols (needs the TypeScript compiler API)', () => {
 		assert.equal(s['src/lib.ts'], undefined);
 	});
 
+	symbolTest('a spec ref the test already uses by symbol does not make the whole file a dependency', () => {
+		const root = project({ 'src/t.test.ts': used, 'src/lib.ts': lib, 'src/main.ts': 'export {};\n' }, ['src/lib.ts', 'src/main.ts']);
+		const before = snap(root);
+		assert.equal(before['src/lib.ts'], undefined);
+		assert.equal(before['src/main.ts']!.role, 'ref');
+		put(root, 'src/lib.ts', lib.replace('return 2;', 'return 22;'));
+		assert.deepEqual(snap(root), before);
+	});
+
 	symbolTest('changing a symbol the test does not use changes nothing; changing the one it uses changes it', () => {
 		const root = project({ 'src/t.test.ts': used, 'src/lib.ts': lib, 'src/main.ts': 'export {};\n' });
 		const before = snap(root);
