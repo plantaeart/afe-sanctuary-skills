@@ -172,6 +172,16 @@ gate GATE_UNIT="$bad" GATE_UNIT_CHANGED="bash $dir/count.sh $dir/changed.count" 
 gate GATE_UNIT="$ok" -- --changed
 has "--changed says it is not the gate" "not the gate"
 
+# --- a full pass records the tree for the ship script; a partial or failed run does not
+fresh
+gate GATE_UNIT="$ok" --
+[ -f "$dir/cache/_gate-pass" ] || { echo "FAIL: a full pass did not record the tree" >&2; fails=$((fails + 1)); }
+fresh
+gate GATE_UNIT="$ok" -- --no-e2e
+gate GATE_UNIT="$ok" -- --changed
+gate GATE_UNIT="$bad" --
+[ ! -e "$dir/cache/_gate-pass" ] || { echo "FAIL: a partial or failed run recorded the tree" >&2; fails=$((fails + 1)); }
+
 # --- the CI summary table
 fresh
 summary=$dir/summary.md

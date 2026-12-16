@@ -23,6 +23,9 @@
 #                          runs as usual, except e2e, which is left out. --changed is a loop between edits, never
 #                          the gate before hand-over, and it neither reads nor writes the cache.
 # When GITHUB_STEP_SUMMARY is set (CI), a table of the steps is appended to it.
+# A full pass (no --changed, no --no-e2e) also records a fingerprint of the whole tree in the cache folder
+# (`_gate-pass`), which the afe-commit ship script reads to warn before a push or a PR when the gate has not passed
+# on the exact tree it is about to send.
 set -euo pipefail
 
 fail_fast=0
@@ -67,6 +70,11 @@ done
 configured=0
 for s in "${steps[@]}"; do [ -n "${cmds[$s]}" ] && configured=$((configured + 1)); done
 [ "$configured" -gt 0 ] || { echo "No step configured: set GATE_TYPECHECK, GATE_LINT, GATE_BUILD, GATE_UNIT and/or GATE_E2E to the project's commands." >&2; exit 2; }
+
+# The whole tree as a hash: the content of every file git does not ignore, committed or not.
+tree_hash() { git ls-files -coz --exclude-standard | xargs -0 sha256sum 2>/dev/null | sha256sum | cut -c1-24; }
+tree_before=""
+[ -n "$cache_dir" ] && tree_before="$(tree_hash)"
 
 # What a step reads, as a hash: the content of the files that can change its result (committed or not, untracked
 # included, ignored left out) and its command. Empty when there is no git: no cache then.
@@ -175,4 +183,8 @@ if [ -n "$first_failed" ]; then
   exit 1
 fi
 if [ "$changed" -eq 1 ]; then echo "GATE PASS (--changed: a loop between edits, not the gate: run it without the flag before handing over)"; exit 0; fi
+if [ "$skip_e2e" -eq 0 ] && [ -n "$cache_dir" ] && [ "$(tree_hash)" = "$tree_before" ]; then
+  mkdir -p "$cache_dir"
+  echo "$tree_before" >"$cache_dir/_gate-pass"
+fi
 echo "GATE PASS"
