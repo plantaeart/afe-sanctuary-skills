@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // The retrospective ledger (skill afe-retro): one row per session and the list of improvements, kept in `.retro/`
 // (git-ignored: a working file of this checkout, not project history). Run: node ledger.ts <command>
 // Set RETRO_DIR to keep the ledger elsewhere.
