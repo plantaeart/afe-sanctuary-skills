@@ -2,7 +2,7 @@
 name: afe-godot-delegation-plan
 description: Use when the user asks to delegate a feature of a Godot game to another agent, or to prepare or plan a feature "for another agent". Analysis and grilling, an approved plan, then a complete plans/<feature>/ folder of the game (analysis, decisions, phased plan, draft specs with reserved codes, the specs to update) that any agent can implement without the conversation.
 license: MIT
-compatibility: Needs bash, node (via the afe-godot-spec tool) and the afe-godot-spec skill installed next to this one.
+compatibility: Needs bash, node (via the afe-spec tool) and the afe-spec and afe-godot-spec skills installed next to this one.
 ---
 
 # Delegation plan

@@ -2,6 +2,7 @@
 name: afe-delegation-plan
 description: Prepare a feature for another agent to implement alone. Analysis and facts first, grilling of the open decisions, an approved plan, then a complete plans/<feature>/ folder (analysis, decisions, phased plan, draft specs with reserved codes, list of specs to update) that needs no memory of the conversation. Use when asked to delegate a feature, hand it to another agent, or plan it for someone else to build.
 license: MIT
+compatibility: The optional spec check (scripts/check-plan-specs.sh) needs bash, node 22.18+ and the afe-spec skill installed next to this one.
 ---
 
 # Delegation plan
@@ -38,7 +39,7 @@ Follow the `afe-spec` skill's writing rules (or the project's): one capability p
 
 ## Self-check (all must hold before hand-over)
 
-- [ ] Drafts pass the project's spec checker as if approved (copy them in temporarily and remove after), or are reviewed by hand against the template if there is no checker.
+- [ ] Drafts pass the project's spec checker as if approved (copy them in temporarily and remove after), or are reviewed by hand against the template if there is no checker. With `afe-spec`'s tool, `bash scripts/check-plan-specs.sh plans/<feature> [--root <project>]` (this skill) does exactly that: it copies the drafts into `specs/` as `approved`, runs `check`, removes them, refuses a spec file that already exists (its code is taken), and prints `PASS` or the checker's lines.
 - [ ] Every grill answer is in `02-decisions.md`, and every decision shows up in a spec rule, a Decision or Out of scope.
 - [ ] Every spec listed in `04-spec-updates.md` exists, and each change says which rule and why.
 - [ ] No spec of phase N names a test written in a later phase.

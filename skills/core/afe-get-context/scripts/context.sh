@@ -39,6 +39,12 @@ for f in AGENTS.md CLAUDE.md CONTRIBUTING.md CONTEXT.md ARCHITECTURE.md CHANGELO
   [ -e "$f" ] && echo "- $f"
 done
 
+if [ -f specs/INDEX.md ]; then
+  hdr "Specs"
+  echo "- map: specs/INDEX.md (one row per spec: read it first, then the specs your change touches)"
+  awk '/^## Summary/ { on = 1; next } on && /^## / { exit } on' specs/INDEX.md | sed '/./,$!d' || true
+fi
+
 hdr "Commands the project declares"
 if [ -f package.json ]; then
   echo "package.json scripts:"

@@ -8,7 +8,7 @@ license: MIT
 
 Follow [semver](https://semver.org): `MAJOR.MINOR.PATCH`. The version lives in **one file** (the manifest: `package.json`, `Cargo.toml`, `pyproject.toml`, `project.godot`, a `VERSION` file…). Everything else reads it from there: the about screen, client info, artifact names, the tag. Find where this project keeps it (README, AGENTS.md, the existing bump script or recipe) and never copy it into a second place by hand.
 
-Bump through the project's own tool (`npm version … --no-git-tag-version`, `cargo set-version`, a `just version` recipe, a script) rather than hand-editing, so lockfiles and derived files stay in step. Hand-edit only when no tool exists.
+Bump through the project's own tool (`npm version … --no-git-tag-version`, `cargo set-version`, a `just version` recipe, a script) rather than hand-editing, so lockfiles and derived files stay in step. Hand-edit only when no tool exists: `bash scripts/bump.sh <major|minor|patch|fix> [--file <manifest>]` (this skill) edits the version line of `package.json`, `Cargo.toml`, `pyproject.toml`, `VERSION` or `project.godot` and releases the changelog; it refuses a pre-release version, an empty Unreleased or a used version before touching anything, and names a lockfile that may need a refresh.
 
 ## While working
 

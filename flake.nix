@@ -1,5 +1,5 @@
 {
-  description = "afe-sanctuary-skills dev shell (uv, node, shellcheck, gitleaks, zizmor, gh)";
+  description = "afe-sanctuary-skills dev shell (uv, node, typescript, shellcheck, gitleaks, zizmor, gh)";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -11,7 +11,9 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.nodejs_26 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor pkgs.gh ];
+          packages = [ pkgs.nodejs_26 pkgs.typescript_5 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor pkgs.gh ];
+          # afe-spec's symbol tests load the compiler API from here (a project normally brings its own)
+          SPEC_TYPESCRIPT = "${pkgs.typescript_5}/lib/node_modules/typescript";
         };
       });
     };

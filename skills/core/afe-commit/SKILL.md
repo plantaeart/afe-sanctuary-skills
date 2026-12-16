@@ -63,11 +63,13 @@ Every question shows its inputs (message, branch, tag, the exact command). Use t
    ```
 
    Stage named files, not `git add -A`, unless the whole tree is this change. Single-quote the message (`$`, backticks and `"` survive; an inner `'` becomes `'\''`).
-4. **Push.** Ask separately; show `git push -u origin <branch>`. Run one `git remote -v` / `git branch -vv` first if the target is unclear. Before showing it, check the project's full gate passed on this exact tree (skill `afe-verify`; the project's ship script may warn). If it did not, say so in the question: CI will run what you skipped.
+4. **Push.** Ask separately; show `git push -u origin <branch>`. Run one `git remote -v` / `git branch -vv` first if the target is unclear. Before showing it, check the project's full gate passed on this exact tree (skill `afe-verify`; the project's ship script may warn), and, if the project uses `afe-test-ledger`, that `ledger status` exits 0. If it did not, say so in the question: CI will run what you skipped.
 5. **Branch + PR.** Ask for the branch name (suggest `<type>/<short-slug>`, or `release/vX.Y.Z`), then `git switch -c <branch>` before the commit. The PR is the `afe-release` skill.
 6. **Tag.** Only when the version moved, and see `afe-release` for when (after the merge on a PR flow). Push the branch first, then the tag alone: `git push origin vX.Y.Z`.
 
 "Run it for me" = run exactly the line shown, then `git log -1 --oneline`. Never edit a line after the user approved it.
+
+`scripts/ship.sh` (this skill) prints, and never runs, the line for each step so it is quoted right and the same every time: `info "<msg>"` (version move, branch, base), `commit "<msg>" [files...]` (adds a `git tag vX.Y.Z` when the manifest version moved and the tag is free), `suggest-branch`, `branch <name> "<msg>"`, `pr <branch> "<title>" <body-file|->`, `push` (also the version tags at HEAD, and a warning for local tags the origin lacks), `tag-after-merge`. It reads the version from `package.json`, `Cargo.toml`, `pyproject.toml`, `VERSION` or `project.godot` (`SHIP_VERSION_FILE`, `SHIP_TAG_PREFIX`, `SHIP_BASE` override), and warns before a push or PR when the `afe-verify` gate has not passed on this exact tree. Use the project's own wrapper if it has one.
 
 ## Never
 

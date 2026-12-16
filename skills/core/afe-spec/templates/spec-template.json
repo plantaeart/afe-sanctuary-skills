@@ -1,0 +1,82 @@
+{
+	"specCode": { "prefix": "S", "minDigits": 3 },
+	"types": {
+		"CORE": {
+			"dir": "core",
+			"description": "The product's own behavior: domain rules, workflows, calculations."
+		},
+		"API": {
+			"dir": "api",
+			"description": "Interfaces other programs call: endpoints, commands, events, their shapes and status codes."
+		},
+		"UI": {
+			"dir": "ui",
+			"description": "What a user sees and does: screens, forms, messages, accessibility."
+		},
+		"DATA": {
+			"dir": "data",
+			"description": "Storage and formats: schemas, migrations, files, settings."
+		},
+		"OPS": {
+			"dir": "ops",
+			"description": "Build, deploy, configuration, release, observability."
+		}
+	},
+	"statuses": {
+		"draft": { "next": ["approved", "removed"] },
+		"approved": { "next": ["draft", "implemented", "removed"], "coverage": true },
+		"implemented": {
+			"next": ["approved", "deprecated", "removed"],
+			"coverage": true,
+			"testsExist": true
+		},
+		"deprecated": { "next": ["implemented", "removed"], "coverage": true, "testsExist": true },
+		"removed": { "next": [], "tombstone": true }
+	},
+	"testCode": {
+		"prefix": "T",
+		"minDigits": 3,
+		"kinds": {
+			"UNIT": {
+				"description": "one function or module alone, no network, no host",
+				"roots": ["src", "test", "tests"],
+				"suffix": ".test.ts",
+				"style": "title"
+			},
+			"E2E": {
+				"description": "the built app as a user drives it",
+				"roots": ["tests/e2e", "e2e"],
+				"suffix": ".e2e.ts",
+				"style": "title"
+			}
+		}
+	},
+	"risk": { "levels": ["critical", "high", "normal"] },
+	"sections": [
+		{ "id": "intent", "heading": "Intent", "required": true, "kind": "text" },
+		{ "id": "rules", "heading": "Rules", "required": true, "kind": "items", "prefix": "R" },
+		{
+			"id": "invariants",
+			"heading": "Invariants",
+			"required": false,
+			"kind": "items",
+			"prefix": "I"
+		},
+		{
+			"id": "acceptance",
+			"heading": "Acceptance",
+			"required": true,
+			"kind": "items",
+			"prefix": "A"
+		},
+		{
+			"id": "decisions",
+			"heading": "Decisions",
+			"required": false,
+			"kind": "items",
+			"prefix": "D"
+		},
+		{ "id": "outOfScope", "heading": "Out of scope", "required": false, "kind": "list" }
+	],
+	"frontmatter": { "titleMax": 80, "summaryMax": 140 }
+}

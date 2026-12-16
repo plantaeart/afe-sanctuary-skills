@@ -2,7 +2,7 @@
 name: afe-godot-new
 description: Use when the user wants to create a new Godot 4 game, start a game from an idea, or scaffold a Godot project. Settles the idea (grill), writes the design brief, scaffolds the project with GUT and specs/, then writes the first specs and stops for the user's acceptance.
 license: MIT
-compatibility: Needs bash/sh, node and git, the afe-godot-spec skill installed next to this one, godot on the PATH (or GODOT_VERSION set), and a GUT release zip downloaded by you or the user (unzip). The script never uses the network.
+compatibility: Needs bash/sh, node and git, the afe-spec and afe-godot-spec skills installed next to this one, godot on the PATH (or GODOT_VERSION set), and a GUT release zip downloaded by you or the user (unzip). The script never uses the network.
 ---
 
 # New game: from the idea to the first specs

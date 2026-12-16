@@ -29,7 +29,18 @@ GATE_TYPECHECK='<cmd>' GATE_LINT='<cmd>' GATE_BUILD='<cmd>' GATE_UNIT='<cmd>' GA
   bash scripts/gate.sh [--fail-fast] [--no-e2e]
 ```
 
-It prints `PASS|FAIL|SKIP <step> (Ns)` per step, then the first failure's log lines and the log path, and exits 1 on any failure. Commands are split on spaces and run directly (no pipes or `&&`): wrap those in a script. Unset steps are SKIP, so the project's own gaps show up instead of being hidden.
+It prints `PASS|FAIL|FLAKE|CACHED|SKIP <step> (Ns)` per step, then the first failure's log lines and the log path, and exits 1 on any failure. Commands are split on spaces and run directly (no pipes or `&&`): wrap those in a script. Unset steps are SKIP, so the project's own gaps show up instead of being hidden.
+
+Optional, per step (`NAME` = `TYPECHECK`, `LINT`, `BUILD`, `UNIT`, `E2E`), so rung 3 stays cheap:
+
+| Variable | Effect |
+| --- | --- |
+| `GATE_JOBS=<n>` | up to n steps at once; the build runs first and alone (default 1, in order) |
+| `GATE_INPUTS_<NAME>` | the git pathspecs a step reads (default: the repo). A step that passed on the exact same files and command is `CACHED`, not run; `GATE_FRESH=1` runs all. The cache is in the git folder, never committed |
+| `GATE_RETRY_<NAME>` | a command that reruns the failed tests alone (the project supplies it; `afe-test-ledger todo` can). If it passes the step is a `FLAKE`: the gate passes, nothing is cached |
+| `GATE_<NAME>_CHANGED` + `--changed` | a loop between edits: that command runs instead (the tests and files the change touches), e2e is left out unless it has one, no cache. Not the gate |
+
+With `GITHUB_STEP_SUMMARY` set (CI), a table of the steps is appended to it. A pass counts only if the files did not change while the step ran.
 
 ## 3. The test ladder: run the cheapest rung that can catch what you changed
 
@@ -42,6 +53,8 @@ It prints `PASS|FAIL|SKIP <step> (Ns)` per step, then the first failure's log li
 | 4 | a visible change, once | open it and look (screenshot, run it); the gate does not see pixels |
 
 Never: the whole suite after each edit, the full gate after a partial fix, the whole e2e suite to check one test. A typecheck after any type or shape change names every broken fixture at once. Long runs go to the background with output in a log: do other work meanwhile instead of polling.
+
+With specs and test codes (`afe-spec`), `afe-test-ledger` remembers what passed: it lists the failed and stale tests to rerun in rungs 1 and 2, skips the ones that passed and did not change, and exits 0 when every test in scope is done. Use it when a branch has many changes.
 
 **The project picks the tests, not you.** "The tests related to my change", chosen by hand, is not rung 1: it misses the tests that name what you touched without importing it (a count, a list of modules, a registry) and the lint of files you did not think of. Rung 1 is the project's own selection command (changed files to tests); with none, run the whole unit suite once before handing over. A change that adds an item to a shared list, registry or enum is the classic miss: run the tests that name that list.
 
