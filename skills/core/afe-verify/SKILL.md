@@ -29,7 +29,18 @@ GATE_TYPECHECK='<cmd>' GATE_LINT='<cmd>' GATE_BUILD='<cmd>' GATE_UNIT='<cmd>' GA
   bash scripts/gate.sh [--fail-fast] [--no-e2e]
 ```
 
-It prints `PASS|FAIL|SKIP <step> (Ns)` per step, then the first failure's log lines and the log path, and exits 1 on any failure. Commands are split on spaces and run directly (no pipes or `&&`): wrap those in a script. Unset steps are SKIP, so the project's own gaps show up instead of being hidden.
+It prints `PASS|FAIL|FLAKE|CACHED|SKIP <step> (Ns)` per step, then the first failure's log lines and the log path, and exits 1 on any failure. Commands are split on spaces and run directly (no pipes or `&&`): wrap those in a script. Unset steps are SKIP, so the project's own gaps show up instead of being hidden.
+
+Optional, per step (`NAME` = `TYPECHECK`, `LINT`, `BUILD`, `UNIT`, `E2E`), so rung 3 stays cheap:
+
+| Variable | Effect |
+| --- | --- |
+| `GATE_JOBS=<n>` | up to n steps at once; the build runs first and alone (default 1, in order) |
+| `GATE_INPUTS_<NAME>` | the git pathspecs a step reads (default: the repo). A step that passed on the exact same files and command is `CACHED`, not run; `GATE_FRESH=1` runs all. The cache is in the git folder, never committed |
+| `GATE_RETRY_<NAME>` | a command that reruns the failed tests alone (the project supplies it; `afe-test-ledger todo` can). If it passes the step is a `FLAKE`: the gate passes, nothing is cached |
+| `GATE_<NAME>_CHANGED` + `--changed` | a loop between edits: that command runs instead (the tests and files the change touches), e2e is left out unless it has one, no cache. Not the gate |
+
+With `GITHUB_STEP_SUMMARY` set (CI), a table of the steps is appended to it. A pass counts only if the files did not change while the step ran.
 
 ## 3. The test ladder: run the cheapest rung that can catch what you changed
 
