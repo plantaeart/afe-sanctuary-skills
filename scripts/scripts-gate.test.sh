@@ -103,5 +103,15 @@ printf 'echo x\n' >"$skill/scripts/d.test.rb"
 expect "a test language without a runner is an error" 1 bash scripts/run-tests.sh
 has "names the problem" "no runner for this test language"
 
+# Shared copies: a skill's yaml-lite.ts must equal the canonical one of afe-spec.
+rm -f "$skill/scripts/a.test.sh" "$skill/scripts/c.test.py" "$skill/scripts/d.test.rb"
+mkdir -p "$root/skills/core/afe-spec/scripts"
+printf '#!/usr/bin/env node\nexport const a = 1;\n' >"$root/skills/core/afe-spec/scripts/yaml-lite.ts"
+chmod +x "$root/skills/core/afe-spec/scripts/yaml-lite.ts"
+cp "$root/skills/core/afe-spec/scripts/yaml-lite.ts" "$skill/scripts/yaml-lite.ts"
+gate "an identical copy of yaml-lite.ts passes" 0
+printf 'export const a = 2;\n' >>"$skill/scripts/yaml-lite.ts"
+gate "a copy that differs is an error" 1
+has "names the canonical file" "skills/core/afe-spec/scripts/yaml-lite.ts"
 [ "$fails" -eq 0 ] || exit 1
 echo "scripts-gate.test: OK"
