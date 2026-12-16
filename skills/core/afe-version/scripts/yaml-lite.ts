@@ -178,7 +178,7 @@ export function parseYaml(text: string): unknown {
 	const lines = linesOf(text);
 	let pos = 0;
 
-	const node = (_indent: number): unknown => {
+	const node = (): unknown => {
 		const line = lines[pos]!;
 		if (isSeq(line.text)) return seq(line.indent);
 		if (entry(line.text)) return map(line.indent);
@@ -188,7 +188,7 @@ export function parseYaml(text: string): unknown {
 	/** The block under a key or dash: deeper lines, or null. */
 	const child = (indent: number, allowSameIndentList: boolean): unknown => {
 		const next = lines[pos];
-		if (next && next.indent > indent) return node(next.indent);
+		if (next && next.indent > indent) return node();
 		if (next && allowSameIndentList && next.indent === indent && isSeq(next.text)) return seq(indent);
 		return null;
 	};
@@ -234,7 +234,7 @@ export function parseYaml(text: string): unknown {
 	};
 
 	if (!lines.length) return null;
-	const result = node(lines[0]!.indent);
+	const result = node();
 	if (pos < lines.length) throw new YamlError(lines[pos]!.no, 'unexpected indentation');
 	return result;
 }

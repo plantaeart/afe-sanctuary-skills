@@ -64,7 +64,7 @@ A full pass (no `--changed`, no `--skip`) records the fingerprint of the whole t
 
 ## Flags and variables
 
-`--fail-fast`, `--skip <step,...>`, `--no-e2e` (same as `--skip e2e`), `--changed` (a loop between edits, never the gate: no cache, e2e-like steps marked `changed: skip` left out), `--config <file>`.
+`--fail-fast`, `--skip <step,...>`, `--no-e2e` (leaves out every step named `e2e` or `e2e-<project>`), `--changed` (a loop between edits, never the gate: no cache, e2e-like steps marked `changed: skip` left out), `--config <file>`.
 
 `GATE_JOBS`, `GATE_STEP_TIMEOUT` override the file; `GATE_FRESH`, `GATE_LOGS` (a folder, default a temporary one), `GATE_CACHE` (default `afe-gate-cache` in the git folder: never committed, per checkout), `GATE_KILL_GRACE`.
 

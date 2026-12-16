@@ -151,12 +151,13 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 	let changed = false;
 	let configFile: string | undefined;
 	const skipped = new Set<string>();
+	let noE2e = false;
 	const args = [...argv];
 	while (args.length) {
 		const arg = args.shift()!;
 		if (arg === '--fail-fast') failFast = true;
 		else if (arg === '--changed') changed = true;
-		else if (arg === '--no-e2e') skipped.add('e2e');
+		else if (arg === '--no-e2e') noE2e = true;
 		else if (arg === '--skip' && args.length) for (const n of args.shift()!.split(',')) skipped.add(n);
 		else if (arg === '--config' && args.length) configFile = args.shift();
 		else {
@@ -181,8 +182,9 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 		return 2;
 	}
 	const names = config.steps.map((s) => s.name);
-	// A name no step has is a typo, except `e2e` in --no-e2e: that flag is "leave e2e out, if there is any".
-	const unknown = [...skipped].filter((n) => !names.includes(n) && !(n === 'e2e' && argv.includes('--no-e2e')));
+	// --no-e2e leaves out every step named `e2e` or `e2e-<project>`, if there is any; a --skip name no step has is a typo.
+	if (noE2e) for (const n of names) if (/^e2e(-|$)/.test(n)) skipped.add(n);
+	const unknown = [...skipped].filter((n) => !names.includes(n));
 	if (unknown.length) {
 		console.error(`--skip names no step: ${unknown.join(', ')} (steps: ${names.join(', ')})`);
 		return 2;

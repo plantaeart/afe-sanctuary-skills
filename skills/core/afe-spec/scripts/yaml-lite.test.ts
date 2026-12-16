@@ -130,7 +130,15 @@ describe('a real template', () => {
 			'  - { id: intent, heading: Intent, required: true, kind: text }',
 			'  - { id: outOfScope, heading: Out of scope, required: false, kind: list }'
 		].join('\n');
-		const t = parseYaml(text) as Record<string, any>;
+		// The shape of this fixture, so the assertions below read typed members.
+		const t = parseYaml(text) as {
+			version: number;
+			specCode: { prefix: string };
+			statuses: Record<string, unknown>;
+			testCode: { kinds: { UNIT: { roots: string[]; excludeSuffix: string } } };
+			select: { hub: number; shell: unknown };
+			sections: unknown[];
+		};
 		assert.equal(t.version, 1);
 		assert.equal(t.specCode.prefix, 'S-AFE');
 		assert.deepEqual(t.statuses.removed, { next: [], tombstone: true });
