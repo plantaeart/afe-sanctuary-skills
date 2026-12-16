@@ -173,5 +173,62 @@ expect "a named version file that is missing is refused" 2
 ship nonsense
 expect "an unknown command is refused" 2
 
+# --- the project's settings in .agents/skills.config.yaml (needs node; env variables still win)
+make_repo cfg
+repo=$dir/cfg
+mkdir -p "$repo/.agents"
+cfg() { printf 'project:\n%s\n' "$1" >"$repo/.agents/skills.config.yaml"; }
+bump 1.1.0
+
+cfg '  tagPrefix: rel-'
+ship commit "release: rel-1.1.0 (a thing)"
+is "tagPrefix opens the tag" "git add -A && git commit -m 'release: rel-1.1.0 (a thing)' && git tag rel-1.1.0"
+ship suggest-branch "release: rel-1.1.0"
+is "the branch carries the prefix" "release/rel-1.1.0"
+SHIP_TAG_PREFIX=x- ship commit "release: x-1.1.0 (a)"
+has "the env variable wins over the file" "git tag x-1.1.0"
+
+cfg '  base: develop'
+ship info "feat: x"
+has "base from the file" "base:    develop"
+printf 'body\n' >"$dir/body.md"
+ship pr feat/x "feat: x" "$dir/body.md"
+has "the PR targets it" "--base 'develop'"
+
+mkdir -p "$repo/app"
+printf '2.0.0\n' >"$repo/app/VERSION"
+cfg '  versionFile: app/VERSION'
+git -C "$repo" add -A
+git -C "$repo" commit -q -m "chore: app version" 2>/dev/null
+printf '2.1.0\n' >"$repo/app/VERSION"
+ship info "release: v2.1.0"
+has "versionFile names the manifest" "version: 2.0.0 -> 2.1.0 (tag v2.1.0)"
+
+cfg $'  versionFile: app/VERSION\n  tagVariants: { release: "+release" }'
+ship commit "release: v2.1.0 (a)"
+is "no flag, the plain tag" "git add -A && git commit -m 'release: v2.1.0 (a)' && git tag v2.1.0"
+ship commit "release: v2.1.0 (a)" --release
+is "a variant flag adds its suffix" "git add -A && git commit -m 'release: v2.1.0 (a)' && git tag v2.1.0+release"
+ship commit "release: v2.1.0 (a)" --release notes.md
+has "a flag next to files" "git add 'notes.md'"
+has "and the tag" "git tag v2.1.0+release"
+ship commit "release: v2.1.0 (a)" --nope
+expect "an option that is no variant is refused" 2
+has "the allowed ones are named" "--release"
+ship info "release: v2.1.0 (a)"
+has "info names the variant" "or v2.1.0+release with --release"
+ship tag-after-merge --release
+has "tag-after-merge takes the variant" "git tag v2.1.0+release && git push origin v2.1.0+release"
+git -C "$repo" tag "v2.1.0+release"
+ship tag-after-merge
+expect "a tag of any variant means the version is taken" 2
+
+cfg '  tagPrefx: v'
+ship info "feat: x"
+expect "an unknown key is refused" 2
+has "with the allowed keys" "project: unknown key tagPrefx (allowed: versionFile, tagPrefix, tagVariants, base)"
+rm -f "$repo/.agents/skills.config.yaml"
+repo=$dir/r
+
 [ "$fails" -eq 0 ] || { echo "ship.test.sh: $fails failure(s)" >&2; exit 1; }
 echo "PASS ship.sh"

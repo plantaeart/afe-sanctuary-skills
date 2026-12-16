@@ -69,7 +69,17 @@ Every question shows its inputs (message, branch, tag, the exact command). Use t
 
 "Run it for me" = run exactly the line shown, then `git log -1 --oneline`. Never edit a line after the user approved it.
 
-`scripts/ship.sh` (this skill) prints, and never runs, the line for each step so it is quoted right and the same every time: `info "<msg>"` (version move, branch, base), `commit "<msg>" [files...]` (adds a `git tag vX.Y.Z` when the manifest version moved and the tag is free), `suggest-branch`, `branch <name> "<msg>"`, `pr <branch> "<title>" <body-file|->`, `push` (also the version tags at HEAD, and a warning for local tags the origin lacks), `tag-after-merge`. It reads the version from `package.json`, `Cargo.toml`, `pyproject.toml`, `VERSION` or `project.godot` (`SHIP_VERSION_FILE`, `SHIP_TAG_PREFIX`, `SHIP_BASE` override), and warns before a push or PR when the `afe-verify` gate has not passed on this exact tree. Use the project's own wrapper if it has one.
+`scripts/ship.sh` (this skill) prints, and never runs, the line for each step so it is quoted right and the same every time: `info "<msg>"` (version move, branch, base), `commit "<msg>" [--<variant>] [files...]` (adds a `git tag vX.Y.Z` when the manifest version moved and the tag is free), `suggest-branch`, `branch <name> "<msg>"`, `pr <branch> "<title>" <body-file|->`, `push` (also the version tags at HEAD, and a warning for local tags the origin lacks), `tag-after-merge [--<variant>]`. It reads the version from `package.json`, `Cargo.toml`, `pyproject.toml`, `VERSION` or `project.godot`, and warns before a push or PR when the `afe-verify` gate has not passed on this exact tree. A project that differs says so in the `project:` section of `.agents/skills.config.yaml` (an environment variable `SHIP_VERSION_FILE`, `SHIP_TAG_PREFIX`, `SHIP_BASE` beats it); the key `tagVariants` turns a flag into a tag suffix, so a CI that also makes a release page for `v1.2.3+release` is one `--release`:
+
+```yaml
+project:
+  versionFile: package.json   # default: the first manifest found
+  tagPrefix: v                # default v
+  base: main                  # default origin's HEAD, else main
+  tagVariants: { release: "+release" }
+```
+
+An unknown key is refused. Use the project's own wrapper if it has one.
 
 ## Never
 

@@ -8,10 +8,16 @@
 #   pr <branch> "<title>" <body-file|-> [--draft]    push + gh pr create (body from a file, or stdin with -)
 #   push                                 push the current branch and the version tags at HEAD (after `commit`)
 #   tag-after-merge                      switch to base, pull, tag the new version, push the tag
-# The version is read from the first of package.json, Cargo.toml, pyproject.toml, VERSION, project.godot (or
-# SHIP_VERSION_FILE) and compared with HEAD's. SHIP_TAG_PREFIX (default v) opens the tag; SHIP_BASE names the base
-# branch (default: origin's HEAD, else main). A push and a PR warn when the afe-verify gate has not passed on the exact tree.
+# The version is read from the first of package.json, Cargo.toml, pyproject.toml, VERSION, project.godot and compared
+# with HEAD's. The project can say otherwise in the `project:` section of .agents/skills.config.yaml (read with node;
+# a project without that file needs none), and an environment variable beats the file:
+#   versionFile (SHIP_VERSION_FILE)   the manifest that holds the version
+#   tagPrefix   (SHIP_TAG_PREFIX)     opens the tag, default v
+#   base        (SHIP_BASE)           the base branch, default origin's HEAD, else main
+#   tagVariants { name: suffix }      `commit` and `tag-after-merge` take --name: the tag gets that suffix (v1.2.3+release)
+# A push and a PR warn when the afe-verify gate has not passed on the exact tree.
 set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "FAIL: not a git repository" >&2; exit 2; }
 
 die() { echo "FAIL: $*" >&2; exit 2; }
@@ -19,14 +25,23 @@ die() { echo "FAIL: $*" >&2; exit 2; }
 quote() { printf "'%s'" "${1//\'/\'\\\'\'}"; }
 one_line() { [ -n "${1:-}" ] || die "$2"; case "$1" in *$'\n'*) die "the message/title must be one line" ;; esac; }
 
+# --- the project's settings
+config_file="${SKILLS_CONFIG:-.agents/skills.config.yaml}"
+cfg() { [ -f "$config_file" ] || return 0; node "$here/config-get.ts" "$@"; }
+cfg --check project versionFile,tagPrefix,tagVariants,base || exit 2
+variant_lines=()
+while IFS= read -r line; do [ -z "$line" ] || variant_lines+=("$line"); done < <(cfg project.tagVariants)
+variant_names() { local l out=""; for l in ${variant_lines[@]+"${variant_lines[@]}"}; do out="$out --${l%%=*}"; done; echo "${out# }"; }
+variant_suffix() { local l; for l in ${variant_lines[@]+"${variant_lines[@]}"}; do [ "${l%%=*}" = "$1" ] && { printf '%s' "${l#*=}"; return 0; }; done; return 1; }
+
 # --- the version: where it lives, and what it was at HEAD
-version_file="${SHIP_VERSION_FILE:-}"
+version_file="${SHIP_VERSION_FILE:-$(cfg project.versionFile)}"
 if [ -z "$version_file" ]; then
   for f in package.json Cargo.toml pyproject.toml VERSION project.godot; do
     if [ -f "$f" ]; then version_file=$f; break; fi
   done
 elif [ ! -f "$version_file" ]; then
-  die "SHIP_VERSION_FILE names $version_file, which does not exist"
+  die "the version file $version_file (SHIP_VERSION_FILE or project.versionFile) does not exist"
 fi
 version_in() { # file name, text on stdin
   case "$1" in
@@ -45,13 +60,39 @@ if [ -n "$version_file" ]; then
 fi
 bumped=0
 [ -n "$before" ] && [ -n "$now" ] && [ "$before" != "$now" ] && bumped=1
-prefix="${SHIP_TAG_PREFIX:-v}"
+prefix="${SHIP_TAG_PREFIX:-$(cfg project.tagPrefix)}"
+prefix=${prefix:-v}
 tag="$prefix$now"
 branch=$(git branch --show-current)
-base="${SHIP_BASE:-$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | cut -d/ -f2- || true)}"
+base="${SHIP_BASE:-$(cfg project.base)}"
+base="${base:-$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | cut -d/ -f2- || true)}"
 base=${base:-main}
 
-tag_exists() { [ -n "$now" ] && git rev-parse -q --verify "refs/tags/$tag" >/dev/null; }
+# The version is taken when its tag exists, plain or with any variant's suffix.
+tag_exists() {
+  [ -n "$now" ] || return 1
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null && return 0
+  local l
+  for l in ${variant_lines[@]+"${variant_lines[@]}"}; do
+    git rev-parse -q --verify "refs/tags/$tag${l#*=}" >/dev/null && return 0
+  done
+  return 1
+}
+# The arguments after the message: --<variant> picks a tag suffix, anything else is a file. Sets suffix and files.
+split_args() {
+  suffix=""
+  files=()
+  local a name
+  for a in "$@"; do
+    case "$a" in
+      --*)
+        name=${a#--}
+        suffix=$(variant_suffix "$name") || die "unknown option $a${variant_lines:+ (tag variants: $(variant_names))}"
+        ;;
+      *) files+=("$a") ;;
+    esac
+  done
+}
 warn_release() {
   [ "$bumped" = 1 ] || return 0
   case "$1" in "release: $tag"*) ;; *) echo "WARN: version $before -> $now: a release commit reads \"release: $tag (<highlights>)\"" >&2 ;; esac
@@ -88,20 +129,24 @@ case "${1:-}" in
     one_line "${2:-}" 'usage: ship.sh info "<message>"'
     echo "message: $2"
     if [ -z "$now" ]; then echo "version: none found"
-    elif [ "$bumped" = 1 ]; then echo "version: $before -> $now (tag $tag)"
+    elif [ "$bumped" = 1 ]; then
+      line="version: $before -> $now (tag $tag"
+      for l in ${variant_lines[@]+"${variant_lines[@]}"}; do line="$line, or $tag${l#*=} with --${l%%=*}"; done
+      echo "$line)"
     else echo "version: $now (no bump, no tag)"; fi
     echo "branch:  ${branch:-detached}"
     echo "base:    $base"
     ;;
   commit)
-    one_line "${2:-}" 'usage: ship.sh commit "<message>" [files...]'
+    one_line "${2:-}" 'usage: ship.sh commit "<message>" [--<variant>] [files...]'
     warn_release "$2"
     msg=$2
     shift 2
-    cmd="$(add_of "$@") && git commit -m $(quote "$msg")"
+    split_args "$@"
+    cmd="$(add_of ${files[@]+"${files[@]}"}) && git commit -m $(quote "$msg")"
     if [ "$bumped" = 1 ]; then
       if tag_exists; then echo "NOTE: a tag of $tag already exists, not adding another" >&2
-      else cmd="$cmd && git tag $tag"; fi
+      else cmd="$cmd && git tag $tag$suffix"; fi
     fi
     echo "$cmd"
     ;;
@@ -151,7 +196,10 @@ case "${1:-}" in
     # On the PR branch the bump is already committed (HEAD == the manifest): only the tag decides.
     [ -n "$now" ] || die "no version found: nothing to tag"
     ! tag_exists || die "a tag of $tag already exists: this change has no new version to tag"
-    echo "git switch $(quote "$base") && git pull --ff-only && git tag $tag && git push origin $tag"
+    shift
+    split_args "$@"
+    [ "${#files[@]}" -eq 0 ] || die "tag-after-merge takes no file: ${files[*]}"
+    echo "git switch $(quote "$base") && git pull --ff-only && git tag $tag$suffix && git push origin $tag$suffix"
     ;;
   *) die "usage: ship.sh <info|commit|suggest-branch|branch|pr|push|tag-after-merge> ..." ;;
 esac
