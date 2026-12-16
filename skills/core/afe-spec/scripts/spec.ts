@@ -19,6 +19,7 @@ import {
 } from './spec-core.ts';
 import { auditProject, gitInfo, renderAudit } from './spec-audit.ts';
 import { contextPack } from './spec-context.ts';
+import { renderRun, run, runPlan } from './spec-run.ts';
 import { renderPlan, selectTests } from './spec-select.ts';
 import { unitsFor } from './spec-units.ts';
 
@@ -30,7 +31,7 @@ const USAGE = `usage: node spec.ts [--root <project>] <command>
   show <code>              a spec in full, plus a line per related spec
   impact [path...] [--base <ref>]
                            specs whose refs cover the paths (default: files changed in git since <ref>, default HEAD)
-  tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--base <ref>] [--json]
+  tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--base <ref>] [--json] [--run [--dry-run]]
                            the tests a change needs: test files that reach the paths through imports, then the tests of
                            the specs covering them (default paths: files changed in git); lists, never runs
   context <spec|test|path> one page: the rules, where each is proved (file:lines), refs, related specs
@@ -46,7 +47,7 @@ const USAGE = `usage: node spec.ts [--root <project>] <command>
   remove <code> --reason "..." [--replaced-by <code>]   turn a spec into a tombstone; prints the tests to delete`;
 
 /** The command line: returns the exit code (0 ok, 1 problems, 2 usage or a refused command). */
-export function main(argv: string[]): number {
+export function main(argv: string[]): number | Promise<number> {
 	const args = [...argv];
 	const rootAt = args.indexOf('--root');
 	const root = rootAt >= 0 ? (args.splice(rootAt, 2)[1] ?? '.') : '.';
@@ -123,7 +124,10 @@ export function main(argv: string[]): number {
 				const tier = option('--tier');
 				const kinds = option('--kind')?.split(',');
 				const base = option('--base');
-				const plan = selectTests(loadProject(root), {
+				const doRun = flag('--run');
+				const dry = flag('--dry-run');
+				const project = loadProject(root);
+				const plan = selectTests(project, {
 					paths: rest.length ? rest : all ? [] : changedPaths(root, base),
 					all,
 					tier,
@@ -131,7 +135,31 @@ export function main(argv: string[]): number {
 					transitive,
 					whole
 				});
-				console.log(json ? JSON.stringify(plan, null, 2) : renderPlan(plan).trimEnd());
+				if (doRun) {
+					const commands = runPlan(project, plan);
+					console.log(renderPlan(plan).trimEnd());
+					if (dry || !commands.invocations.length) {
+						console.log(renderRun(commands));
+						return 0;
+					}
+					return run(root, commands).catch((e: unknown) => {
+						console.error(`FAIL: ${e instanceof Error ? e.message : e}`);
+						return 2;
+					});
+				}
+				if (!project.template.runners) {
+					console.log(json ? JSON.stringify(plan, null, 2) : renderPlan(plan).trimEnd());
+					return 0;
+				}
+				const commands = runPlan(project, plan);
+				console.log(
+					json
+						? JSON.stringify({ ...plan, run: commands }, null, 2)
+						: `${renderPlan(plan)}run:\n${renderRun(commands)
+								.split('\n')
+								.map((l) => `  ${l}`)
+								.join('\n')}`
+				);
 				return 0;
 			}
 			case 'codes':
@@ -196,4 +224,4 @@ export function main(argv: string[]): number {
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))
-	process.exitCode = main(process.argv.slice(2));
+	process.exitCode = await main(process.argv.slice(2));

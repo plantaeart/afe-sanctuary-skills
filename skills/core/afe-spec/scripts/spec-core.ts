@@ -21,6 +21,19 @@ export interface SectionDef {
 	prefix?: string;
 }
 
+/** How a project runs its tests. Placeholders: `{pattern}` in `byCode` is a regex over the codes to run. */
+export interface Runner {
+	/** Program and arguments, the files are appended. */
+	command: string[];
+	/** Arguments that restrict a run to some tests by title; without it a file always runs whole. */
+	byCode?: string[];
+	env?: Record<string, string>;
+	/** Runs once before the runner's commands (a build); not when the environment variable `skipIfEnv` is set. */
+	prepare?: { command: string[]; skipIfEnv?: string; then?: Record<string, string> };
+	/** Commands run per group, groups at the same time. A file goes to the first group listing it, else to `rest`. */
+	groups?: Record<string, { files?: string[]; rest?: boolean; env?: Record<string, string> }>;
+}
+
 export interface Template {
 	specCode: { prefix: string; minDigits: number };
 	types: Record<string, { dir: string; description: string }>;
@@ -40,9 +53,12 @@ export interface Template {
 				/** Files ending like this are not this kind's even when they end with `suffix` (a narrower kind's files). */
 				excludeSuffix?: string;
 				style: TestStyle;
+				/** The key of `runners` that runs this kind's files. */
+				runner?: string;
 			}
 		>;
 	};
+	runners?: Record<string, Runner>;
 	risk: { levels: string[] };
 	sections: SectionDef[];
 	frontmatter: { titleMax: number; summaryMax: number };
@@ -352,6 +368,45 @@ export function loadTemplate(root: string): Template {
 		Object.entries(record(select.harness)).every(([kind, paths]) => kindNames.includes(kind) && strings(paths)),
 		`select.harness: { <test kind>: [paths] } with a kind of ${kindNames.join(', ')}`
 	);
+	const isEnv = (v: unknown) =>
+		v === undefined ||
+		(typeof v === 'object' && v !== null && !Array.isArray(v) && Object.values(v).every((x) => typeof x === 'string'));
+	const isCommand = (v: unknown): v is string[] =>
+		Array.isArray(v) && v.length > 0 && v.every((x) => typeof x === 'string' && x !== '');
+	const runners = record(t.runners);
+	for (const [name, value] of Object.entries(runners)) {
+		const r = record(value);
+		const prepare = record(r.prepare);
+		const groups = Object.values(record(r.groups)).map(record);
+		need(
+			isCommand(r.command) &&
+				(r.byCode === undefined || (isCommand(r.byCode) && r.byCode.includes('{pattern}'))) &&
+				isEnv(r.env) &&
+				(r.prepare === undefined ||
+					(isCommand(prepare.command) &&
+						(prepare.skipIfEnv === undefined || typeof prepare.skipIfEnv === 'string') &&
+						isEnv(prepare.then))) &&
+				groups.every(
+					(g) =>
+						strings(g.files) &&
+						isEnv(g.env) &&
+						(g.rest === undefined || typeof g.rest === 'boolean') &&
+						(g.rest === true || (Array.isArray(g.files) && g.files.length > 0))
+				),
+			`runners.${name}: { command: [program, args...], byCode?: [args, one with {pattern}], env?: {K: v}, prepare?: { command, skipIfEnv?, then?: {K: v} }, groups?: { NAME: { files: [paths] or rest: true, env? } } }`
+		);
+		need(
+			groups.filter((g) => g.rest === true).length <= 1,
+			`runners.${name}.groups: one group with \`rest\` at most`
+		);
+	}
+	for (const [name, kind] of Object.entries(kinds)) {
+		const runner = record(kind).runner;
+		need(
+			runner === undefined || (typeof runner === 'string' && Object.hasOwn(runners, runner)),
+			`kind ${name} names runner ${String(runner)}, which \`runners\` does not declare`
+		);
+	}
 	const frontmatter = record(t.frontmatter);
 	need(
 		Number.isInteger(frontmatter.titleMax) && Number.isInteger(frontmatter.summaryMax),
