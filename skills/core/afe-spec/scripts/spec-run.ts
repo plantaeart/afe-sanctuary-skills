@@ -23,7 +23,7 @@ export interface Prepare {
 	runner: string;
 	command: string[];
 	skipIfEnv?: string;
-	then?: Record<string, string>;
+	setEnv?: Record<string, string>;
 }
 
 export interface RunPlan {
@@ -147,7 +147,7 @@ export async function run(root: string, rp: RunPlan, opts: RunOptions = {}): Pro
 				code ||= c;
 				continue;
 			}
-			extra = prep.then ?? {};
+			extra = prep.setEnv ?? {};
 		}
 		const lanes = new Map<string, Invocation[]>();
 		for (const i of rp.invocations.filter((i) => i.runner === runner))

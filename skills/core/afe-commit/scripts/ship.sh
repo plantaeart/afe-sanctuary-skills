@@ -27,7 +27,7 @@ one_line() { [ -n "${1:-}" ] || die "$2"; case "$1" in *$'\n'*) die "the message
 
 # --- the project's settings
 config_file="${SKILLS_CONFIG:-.agents/skills.config.yaml}"
-cfg() { [ -f "$config_file" ] || return 0; node "$here/config-get.ts" "$@"; }
+cfg() { [ -f "$config_file" ] || return 0; node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/config-get.ts" "$@"; }
 cfg --check project versionFile,tagPrefix,tagVariants,base || exit 2
 variant_lines=()
 while IFS= read -r line; do [ -z "$line" ] || variant_lines+=("$line"); done < <(cfg project.tagVariants)

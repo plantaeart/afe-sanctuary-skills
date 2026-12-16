@@ -63,7 +63,7 @@ testCode:
 #   e2e:
 #     command: [npx, playwright, test]
 #     byCode: [-g, "{pattern}"]
-#     prepare: { command: [npm, run, build], skipIfEnv: SKIP_BUILD, then: { SKIP_BUILD: "1" } }
+#     prepare: { command: [npm, run, build], skipIfEnv: SKIP_BUILD, setEnv: { SKIP_BUILD: "1" } }
 #     groups:
 #       main: { files: [e2e/main.e2e.ts], env: { E2E_PROJECT: main } }
 #       rest: { rest: true, env: { E2E_PROJECT: rest } }

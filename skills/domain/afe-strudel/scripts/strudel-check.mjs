@@ -10,7 +10,10 @@ import { pathToFileURL } from 'node:url';
 
 const CYCLES = 4;
 const file = process.argv[2];
-if (!file) (console.error('usage: strudel-check.mjs <file>'), process.exit(2));
+if (!file) {
+	console.error('usage: strudel-check.mjs <file>');
+	process.exit(2);
+}
 
 // Resolve from the current folder, not from this script's folder.
 const need = createRequire(join(process.cwd(), 'noop.js'));

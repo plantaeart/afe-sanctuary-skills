@@ -30,7 +30,7 @@ function tool(): string {
 }
 
 function call<T>(root: string, args: string[]): T {
-	const out = spawnSync(process.execPath, [tool(), '--root', root, ...args], {
+	const out = spawnSync(process.execPath, ['--disable-warning=MODULE_TYPELESS_PACKAGE_JSON', tool(), '--root', root, ...args], {
 		encoding: 'utf8',
 		maxBuffer: 1 << 28,
 		stdio: 'pipe'

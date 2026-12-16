@@ -134,7 +134,8 @@ async function sweep(grace: number): Promise<void> {
 
 // --- the report
 
-const plain = (text: string) => text.replace(/\x1b\[[0-9;]*m/g, '');
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+const plain = (text: string) => text.replace(ANSI, '');
 
 /** The lines that explain a failure: the failing tests first, then any line that says error or failed, else the end. */
 function excerpt(log: string): string[] {

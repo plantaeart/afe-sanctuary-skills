@@ -154,9 +154,8 @@ export function exportItems(root: string, ids: string[], to: string): string[] {
 			if (tool === 'magick') execFileSync('magick', [...parts.slice(0, 3), `${base}.ico`]);
 			written.push(...parts, ...(tool === 'magick' ? [`${base}.ico`] : []));
 		} else if (item.kind === 'cover') {
-			tool === 'rsvg-convert'
-				? execFileSync('rsvg-convert', ['-w', '1280', item.file, '-o', `${base}.png`])
-				: execFileSync('magick', ['-background', 'none', '-density', '192', item.file, '-resize', '1280x', `${base}.png`]);
+			if (tool === 'rsvg-convert') execFileSync('rsvg-convert', ['-w', '1280', item.file, '-o', `${base}.png`]);
+			else execFileSync('magick', ['-background', 'none', '-density', '192', item.file, '-resize', '1280x', `${base}.png`]);
 			written.push(`${base}.png`);
 		} else {
 			png(512, `${base}.png`);

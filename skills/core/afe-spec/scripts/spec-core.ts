@@ -31,7 +31,7 @@ export interface Runner {
 	byCode?: string[];
 	env?: Record<string, string>;
 	/** Runs once before the runner's commands (a build); not when the environment variable `skipIfEnv` is set. */
-	prepare?: { command: string[]; skipIfEnv?: string; then?: Record<string, string> };
+	prepare?: { command: string[]; skipIfEnv?: string; setEnv?: Record<string, string> };
 	/** Commands run per group, groups at the same time. A file goes to the first group listing it, else to `rest`. */
 	groups?: Record<string, { files?: string[]; rest?: boolean; env?: Record<string, string> }>;
 }
@@ -400,7 +400,7 @@ export function loadTemplate(root: string): Template {
 		const prepare = record(r.prepare);
 		const groups = Object.values(record(r.groups)).map(record);
 		only(`runners.${name}`, r, ['command', 'byCode', 'env', 'prepare', 'groups']);
-		only(`runners.${name}.prepare`, r.prepare, ['command', 'skipIfEnv', 'then']);
+		only(`runners.${name}.prepare`, r.prepare, ['command', 'skipIfEnv', 'setEnv']);
 		for (const [group, g] of Object.entries(record(r.groups))) only(`runners.${name}.groups.${group}`, g, ['files', 'rest', 'env']);
 		need(
 			isCommand(r.command) &&
@@ -409,7 +409,7 @@ export function loadTemplate(root: string): Template {
 				(r.prepare === undefined ||
 					(isCommand(prepare.command) &&
 						(prepare.skipIfEnv === undefined || typeof prepare.skipIfEnv === 'string') &&
-						isEnv(prepare.then))) &&
+						isEnv(prepare.setEnv))) &&
 				groups.every(
 					(g) =>
 						strings(g.files) &&
@@ -417,7 +417,7 @@ export function loadTemplate(root: string): Template {
 						(g.rest === undefined || typeof g.rest === 'boolean') &&
 						(g.rest === true || (Array.isArray(g.files) && g.files.length > 0))
 				),
-			`runners.${name}: { command: [program, args...], byCode?: [args, one with {pattern}], env?: {K: v}, prepare?: { command, skipIfEnv?, then?: {K: v} }, groups?: { NAME: { files: [paths] or rest: true, env? } } }`
+			`runners.${name}: { command: [program, args...], byCode?: [args, one with {pattern}], env?: {K: v}, prepare?: { command, skipIfEnv?, setEnv?: {K: v} }, groups?: { NAME: { files: [paths] or rest: true, env? } } }`
 		);
 		need(
 			groups.filter((g) => g.rest === true).length <= 1,

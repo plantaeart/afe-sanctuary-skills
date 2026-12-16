@@ -13,4 +13,4 @@
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 command -v node >/dev/null 2>&1 || { echo "gate.sh needs node 22.18 or later: its engine is gate.ts" >&2; exit 2; }
-exec node "$here/gate.ts" "$@"
+exec node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/gate.ts" "$@"

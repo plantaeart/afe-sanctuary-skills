@@ -19,7 +19,7 @@ cd "$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "FAIL: not a git rep
 die() { echo "FAIL: $*" >&2; exit 2; }
 
 config_file="${SKILLS_CONFIG:-.agents/skills.config.yaml}"
-cfg() { [ -f "$config_file" ] || return 0; node "$here/config-get.ts" "$@"; }
+cfg() { [ -f "$config_file" ] || return 0; node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON "$here/config-get.ts" "$@"; }
 cfg --check project versionFile,tagPrefix,tagVariants,base || exit 2
 cfg --check release image,platforms,context,file,builder,latest || exit 2
 

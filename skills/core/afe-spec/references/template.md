@@ -42,7 +42,7 @@ runners:
     prepare:                                # once, before the runner's commands
       command: [bun, run, build]
       skipIfEnv: SKIP_BUILD                 # not when this variable is set
-      then: { SKIP_BUILD: "1" }             # added to the environment of the runs
+      setEnv: { SKIP_BUILD: "1" }             # added to the environment of the runs
     groups:                                 # groups run at the same time, a group's commands one after the other
       main: { files: [tests/e2e/a.e2e.ts], env: { E2E_PROJECT: main } }
       other: { rest: true, env: { E2E_PROJECT: other } }   # `rest` takes every file no group lists
