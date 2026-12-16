@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 # Session retrospective metrics (skill afe-retro). Needs an agent whose eval tool (Python) exposes the session history API
 # as the global `archive` (oh-my-pi does). Load it there and call `await retro_metrics()`:
 #   %load "<path to this file>"

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Guarded substitution (skill afe-retro): replaces text in files and FAILS, writing nothing, unless every `find` matches
 // exactly `count` times (default 1). It replaces `python3 - <<EOF ... s.replace(...)` edits, whose `replace` does nothing
 // when the text is not there and is found only later by the typecheck.
