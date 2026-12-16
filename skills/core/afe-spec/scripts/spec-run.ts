@@ -109,7 +109,7 @@ export function renderRun(rp: RunPlan): string {
 	return lines.join('\n');
 }
 
-function exec(argv: string[], env: NodeJS.ProcessEnv, cwd: string, label: string, sink: (line: string) => void): Promise<number> {
+function spawnLines(argv: string[], env: NodeJS.ProcessEnv, cwd: string, label: string, sink: (line: string) => void): Promise<number> {
 	const { promise, resolve } = Promise.withResolvers<number>();
 	const child = spawn(argv[0]!, argv.slice(1), { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
 	for (const stream of [child.stdout, child.stderr])
@@ -142,7 +142,7 @@ export async function run(root: string, rp: RunPlan, opts: RunOptions = {}): Pro
 		const prep = rp.prepare.find((p) => p.runner === runner);
 		let extra: Record<string, string> = {};
 		if (prep && !(prep.skipIfEnv && base[prep.skipIfEnv])) {
-			const c = await exec(prep.command, base, root, `${runner}:prepare`, sink);
+			const c = await spawnLines(prep.command, base, root, `${runner}:prepare`, sink);
 			if (c) {
 				code ||= c;
 				continue;
@@ -155,7 +155,7 @@ export async function run(root: string, rp: RunPlan, opts: RunOptions = {}): Pro
 		const results = await Promise.all(
 			[...lanes].map(async ([label, list]) => {
 				for (const i of list) {
-					const c = await exec(i.argv, { ...base, ...extra, ...i.env }, root, label, sink);
+					const c = await spawnLines(i.argv, { ...base, ...extra, ...i.env }, root, label, sink);
 					if (c) return c;
 				}
 				return 0;

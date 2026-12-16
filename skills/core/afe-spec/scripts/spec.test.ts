@@ -239,7 +239,7 @@ describe('keys sections', () => {
 	/** The implemented spec with a `## Errors` section appended: `body` is its list. */
 	function withBody(source: string[] | undefined, body: string[]): string {
 		const root = project({ template: withErrors(source) });
-		put(root, 'keys.mjs', "console.log('a.b\\n\\nc.d  \\n');\n");
+		put(root, 'keys.mjs', "console.log('a.b\\n\\nd.e  \\n');\n");
 		const file = 'specs/core/S-CORE-001.md';
 		put(root, file, `${readFileSync(join(root, file), 'utf8')}\n## Errors\n\n${body.join('\n')}\n`);
 		writeIndex(root);
@@ -247,7 +247,7 @@ describe('keys sections', () => {
 	}
 
 	it('accepts the keys the source command prints, one per line', () => {
-		const root = withBody(['node', 'keys.mjs'], ['- `a.b` when it fails', '- `c.d`']);
+		const root = withBody(['node', 'keys.mjs'], ['- `a.b` when it fails', '- `d.e`']);
 		assert.deepEqual(check(root), []);
 	});
 

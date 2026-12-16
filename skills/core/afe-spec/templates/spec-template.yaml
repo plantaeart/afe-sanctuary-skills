@@ -53,6 +53,28 @@ testCode:
       suffix: .e2e.ts
       style: title
 
+# How `spec.ts tests` runs what it selects (optional). A kind names its runner with `runner: unit`. Every key is described in
+# references/template.md of the afe-spec skill.
+#
+# runners:
+#   unit:
+#     command: [npx, vitest, run]
+#     byCode: [-t, "{pattern}"]
+#   e2e:
+#     command: [npx, playwright, test]
+#     byCode: [-g, "{pattern}"]
+#     prepare: { command: [npm, run, build], skipIfEnv: SKIP_BUILD, then: { SKIP_BUILD: "1" } }
+#     groups:
+#       main: { files: [e2e/main.e2e.ts], env: { E2E_PROJECT: main } }
+#       rest: { rest: true, env: { E2E_PROJECT: rest } }
+
+# Which tests `spec.ts tests` picks for a change (optional): the import graph and the specs' `refs`, then these rules.
+# select:
+#   hub: 0.25                      # a file reached by more than this share of the test files is a hub
+#   full: [package.json]           # a change here selects every test
+#   harness: { E2E: [e2e/fixtures/] }
+#   shell: { paths: [src/main.ts], tier: high, kinds: [E2E] }
+
 # `risk` (optional key of a spec's frontmatter): how much it matters when one of its tests fails. First = most severe;
 # a spec without `risk` has the last level. A test takes the most severe risk of the specs that name it.
 risk:
