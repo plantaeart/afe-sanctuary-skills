@@ -2,7 +2,7 @@
 # Deterministic quality gate: runs the project's steps and reports PASS/FAIL per step plus the first failure. The
 # engine is gate.ts (node 22.18 or later, no dependency); this file is the stable entry point and takes the same flags.
 #
-#   bash gate.sh [--fail-fast] [--skip <step,...>] [--no-e2e] [--changed] [--config <file>]
+#   bash gate.sh [--fail-fast] [--skip <step,...>] [--no-e2e (steps named e2e or e2e-*)] [--changed] [--config <file>]
 #
 # The steps come from the `verify:` section of .agents/skills.config.yaml (any steps, parallel, cached, retried alone,
 # killed with their children on timeout; see references/gate-config.md), or, with no such section, from the variables of

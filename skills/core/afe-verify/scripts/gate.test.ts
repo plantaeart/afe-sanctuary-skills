@@ -357,7 +357,7 @@ describe('--changed and the flags', () => {
 		assert.equal(gate(root, ['--no-e2e']).code, 0, 'a project with no e2e step needs no flag change');
 	});
 
-	it('--no-e2e is --skip e2e; an unknown step in --skip is a usage error', () => {
+	it('--no-e2e skips a single step named e2e; an unknown step in --skip is a usage error', () => {
 		const root = repo();
 		simple(root, 'e2e');
 		simple(root, 'unit');
