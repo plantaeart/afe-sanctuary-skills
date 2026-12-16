@@ -2,7 +2,7 @@
 name: afe-godot-spec
 description: Use when about to change what a Godot game does (new feature, refactor, bug fix), and whenever a spec, a spec code (S-GOD-...), a test code (T-GOD-...) or specs/INDEX.md of a game is involved. Spec-driven development for games - read the specs, write or update the spec first, the user accepts it, then tests and code; a dependency-free node tool is the gate.
 license: MIT
-compatibility: The tool is a TypeScript file run by node with type stripping (node 22.18+ or 23.6+), no dependency. Needs git for `impact`.
+compatibility: Needs the afe-spec skill installed next to this one (it holds the tool, a TypeScript file run by node with type stripping, node 22.18+ or 23.6+, no dependency). Needs git for `impact`.
 ---
 
 # Specs (spec-driven development)
@@ -16,7 +16,7 @@ The spec says what the game does; the tests prove it; the code follows. Read `sp
 | A spec                          | `specs/<type dir>/S-GOD-<TYPE>-NNN.md` in the game                                                          |
 | The rules                       | `specs/spec-template.json` of the game (copy of this skill's `templates/`): types, statuses, sections, test kinds. Change it there, never in the tool |
 | The generated map               | `specs/INDEX.md` (one row per spec) and `specs/TESTS.md` (every test code): never edit, run `index`          |
-| The tool                        | `scripts/spec.ts` of this skill: `node <this skill>/scripts/spec.ts --root <game> <command>`; `spec` below |
+| The tool                        | `scripts/spec.ts` of the `afe-spec` skill: `node <afe-spec>/scripts/spec.ts --root <game> <command>`; `spec` below |
 | The tests                       | `test/unit`, `test/scene`, `test/e2e` of the game (GUT): skill `afe-godot-testing`                           |
 | The design brief (not testable) | `docs/design/`: pitch, pillars, story, art direction. A spec quotes it, never replaces it                   |
 

@@ -1,0 +1,265 @@
+#!/usr/bin/env node
+// Tests of spec.ts on throwaway projects (node --test). The template is part of the fixture: the tool has no
+// built-in rules, so these tests also prove it works with a project's own types, test kinds and styles.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import {
+	check,
+	impact,
+	loadTemplate,
+	main,
+	newSpec,
+	nextTestCode,
+	removeSpec,
+	setStatus,
+	writeIndex
+} from './spec.ts';
+
+const TEMPLATE = {
+	specCode: { prefix: 'S', minDigits: 3 },
+	types: { CORE: { dir: 'core', description: 'Core behavior.' } },
+	statuses: {
+		draft: { next: ['approved', 'removed'] },
+		approved: { next: ['draft', 'implemented', 'removed'], coverage: true },
+		implemented: { next: ['approved', 'removed'], coverage: true, testsExist: true },
+		removed: { next: [], tombstone: true }
+	},
+	testCode: {
+		prefix: 'T',
+		minDigits: 3,
+		kinds: {
+			UNIT: { description: 'quoted title', roots: ['src'], suffix: '.test.ts', style: 'title' },
+			SCRIPT: { description: 'function name', roots: ['tests'], suffix: '.py', style: 'name' }
+		}
+	},
+	risk: { levels: ['critical', 'high', 'normal'] },
+	sections: [
+		{ id: 'intent', heading: 'Intent', required: true, kind: 'text' },
+		{ id: 'rules', heading: 'Rules', required: true, kind: 'items', prefix: 'R' },
+		{ id: 'acceptance', heading: 'Acceptance', required: true, kind: 'items', prefix: 'A' }
+	],
+	frontmatter: { titleMax: 80, summaryMax: 140 }
+};
+
+const dirs: string[] = [];
+after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+function put(root: string, file: string, text: string): void {
+	mkdirSync(dirname(join(root, file)), { recursive: true });
+	writeFileSync(join(root, file), text);
+}
+
+const spec = (code: string, status: string, tests: string[], refs = ['src/add.ts']) =>
+	[
+		'---',
+		`code: ${code}`,
+		'title: "Adds numbers"',
+		'type: CORE',
+		`status: ${status}`,
+		'summary: Adds two numbers.',
+		'refs:',
+		...refs.map((r) => `  - ${r}`),
+		'related:',
+		'tests:',
+		...tests.map((t) => `  - ${t}`),
+		'---',
+		'',
+		'## Intent',
+		'',
+		'Add numbers.',
+		'',
+		'## Rules',
+		'',
+		'- R1 When two numbers are given, the system shall return their sum.',
+		'',
+		'## Acceptance',
+		'',
+		`- A1 (R1) Given 1 and 2, When added, Then 3 is returned. [${tests.join(', ')}]`,
+		''
+	].join('\n');
+
+/** A project with one implemented spec, its test and its ref, and a current index. */
+function project(opts: { test?: string; specTests?: string[]; template?: object } = {}): string {
+	const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
+	dirs.push(root);
+	put(root, 'specs/spec-template.json', JSON.stringify(opts.template ?? TEMPLATE));
+	put(root, 'src/add.ts', 'export const add = (a: number, b: number) => a + b;\n');
+	put(
+		root,
+		'src/add.test.ts',
+		opts.test ?? "it('T-UNIT-001 adds two numbers', () => {});\n"
+	);
+	put(root, 'specs/core/S-CORE-001.md', spec('S-CORE-001', 'implemented', opts.specTests ?? ['T-UNIT-001']));
+	writeIndex(root);
+	return root;
+}
+
+const rules = (root: string) => check(root).map((d) => d.rule);
+
+describe('check', () => {
+	it('passes a spec whose test exists, with a current index', () => {
+		assert.deepEqual(check(project()), []);
+	});
+
+	it('finds a test by its quoted title (title style)', () => {
+		const root = project({ test: "describe('x', () => { it(\"T-UNIT-001 adds\", () => {}); });\n" });
+		assert.deepEqual(rules(root), []);
+	});
+
+	it('finds a test by its function name (name style), underscores and any case', () => {
+		const root = project({
+			test: '',
+			specTests: ['T-SCRIPT-001']
+		});
+		put(root, 'tests/test_add.py', 'def test_t_script_001_adds_numbers():\n    assert 1 + 2 == 3\n');
+		writeIndex(root);
+		assert.deepEqual(rules(root), []);
+	});
+
+	it('refuses an implemented spec whose test code names no test', () => {
+		assert.ok(rules(project({ test: '' })).includes('test-missing'));
+	});
+
+	it('refuses a spec whose only test is skipped, pending or marked skip', () => {
+		assert.ok(
+			rules(project({ test: "it.skip('T-UNIT-001 adds', () => {});\n" })).includes('test-skipped')
+		);
+		const root = project({ test: '', specTests: ['T-SCRIPT-001'] });
+		put(root, 'tests/test_add.py', 'def test_t_script_001_adds():\n    pytest.skip("later")\n');
+		writeIndex(root);
+		assert.ok(rules(root).includes('test-skipped'));
+	});
+
+	it('flags a test code that no spec names (orphan) and a code defined twice', () => {
+		const root = project({
+			test: "it('T-UNIT-001 a', () => {});\nit('T-UNIT-002 b', () => {});\nit('T-UNIT-001 c', () => {});\n"
+		});
+		const found = rules(root);
+		assert.ok(found.includes('test-orphan'));
+		assert.ok(found.includes('test-duplicate'));
+	});
+
+	it('does not take a code mentioned in a comment or a longer string for a definition', () => {
+		const root = project({
+			test: "// T-UNIT-001 is described here\nit('T-UNIT-001 adds', () => {});\nconst s = 'see T-UNIT-009 later';\n"
+		});
+		assert.deepEqual(rules(root), []);
+	});
+
+	it('flags a ref to a file that does not exist and a stale index', () => {
+		const root = project();
+		put(root, 'specs/core/S-CORE-002.md', spec('S-CORE-002', 'draft', ['<fill: a code>'], ['src/nope.ts']));
+		const found = rules(root);
+		assert.ok(found.includes('ref-missing'));
+		assert.ok(found.includes('stale-index'));
+	});
+
+	it('refuses a rule that no acceptance item covers and an acceptance item with no test', () => {
+		const root = project();
+		const file = 'specs/core/S-CORE-001.md';
+		const text = readFileSync(join(root, file), 'utf8')
+			.replace('## Acceptance', '- R2 When x, the system shall y.\n\n## Acceptance')
+			.replace(' [T-UNIT-001]', '');
+		put(root, file, text);
+		writeIndex(root);
+		const found = rules(root);
+		assert.ok(found.includes('uncovered'));
+		assert.ok(found.includes('no-test'));
+	});
+});
+
+describe('template', () => {
+	it('ships a default that the checker accepts, and a Godot one in its own skill', () => {
+		const here = dirname(new URL(import.meta.url).pathname);
+		for (const file of [
+			join(here, '../templates/spec-template.json'),
+			join(here, '../../../domain/afe-godot-spec/templates/spec-template.json')
+		]) {
+			const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
+			dirs.push(root);
+			put(root, 'specs/spec-template.json', readFileSync(file, 'utf8'));
+			assert.doesNotThrow(() => loadTemplate(root), file);
+			writeIndex(root);
+			assert.deepEqual(check(root), [], file);
+		}
+	});
+
+	it('is required to be there and valid', () => {
+		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
+		dirs.push(root);
+		assert.throws(() => loadTemplate(root), /spec-template\.json/);
+	});
+
+	it('requires every test kind to say how its tests are found', () => {
+		const bad = structuredClone(TEMPLATE) as typeof TEMPLATE & {
+			testCode: { kinds: Record<string, Record<string, unknown>> };
+		};
+		delete bad.testCode.kinds.UNIT!.style;
+		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
+		dirs.push(root);
+		put(root, 'specs/spec-template.json', JSON.stringify(bad));
+		assert.throws(() => loadTemplate(root), /style/);
+	});
+});
+
+describe('commands', () => {
+	it('new makes the next draft of a type, with the project prefix', () => {
+		const root = project();
+		const file = newSpec(root, 'CORE', 'Subtracts numbers');
+		assert.equal(file, 'specs/core/S-CORE-002.md');
+		assert.match(readFileSync(join(root, file), 'utf8'), /status: draft/);
+	});
+
+	it('next-test gives the next free code of a kind, over tests and specs', () => {
+		const root = project();
+		assert.equal(nextTestCode(root, 'UNIT'), 'T-UNIT-002');
+		assert.equal(nextTestCode(root, 'SCRIPT'), 'T-SCRIPT-001');
+		assert.throws(() => nextTestCode(root, 'NOPE'), /unknown test kind/);
+	});
+
+	it('impact names the specs whose refs cover a path or a folder', () => {
+		const root = project();
+		assert.deepEqual(impact(root, ['src/add.ts', 'src', 'README.md']), [
+			{ path: 'src/add.ts', specs: ['S-CORE-001'] },
+			{ path: 'src', specs: ['S-CORE-001'] },
+			{ path: 'README.md', specs: [] }
+		]);
+	});
+
+	it('status refuses a move the lifecycle forbids, and one that leaves the spec incomplete', () => {
+		const root = project();
+		assert.throws(() => setStatus(root, 'S-CORE-001', 'draft'), /cannot go from implemented to draft/);
+		newSpec(root, 'CORE', 'Half done');
+		writeIndex(root);
+		assert.throws(() => setStatus(root, 'S-CORE-002', 'approved'));
+	});
+
+	it('remove leaves a tombstone and names the tests no other spec needs', () => {
+		const root = project();
+		const orphans = removeSpec(root, 'S-CORE-001', 'replaced by a library', undefined);
+		assert.deepEqual(orphans, ['T-UNIT-001']);
+		assert.match(readFileSync(join(root, 'specs/core/S-CORE-001.md'), 'utf8'), /status: removed/);
+	});
+
+	it('main returns 0 when clean, 1 on problems, 2 on a refused command', () => {
+		const root = project();
+		const quiet = (args: string[]) => {
+			const log = console.log;
+			const err = console.error;
+			console.log = console.error = () => {};
+			try {
+				return main(args);
+			} finally {
+				console.log = log;
+				console.error = err;
+			}
+		};
+		assert.equal(quiet(['--root', root, 'check']), 0);
+		put(root, 'src/add.test.ts', '');
+		assert.equal(quiet(['--root', root, 'check']), 1);
+		assert.equal(quiet(['--root', root, 'next-test', 'NOPE']), 2);
+	});
+});

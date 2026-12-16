@@ -1,7 +1,6 @@
 #!/usr/bin/env node
-// Spec-driven development of a Godot game: `node spec.ts [--root <game>] <command>` (plain node with type stripping, no dependency).
-// The rules are data (specs/spec-template.json of the game); the method is the afe-godot-spec skill.
-// shortcut: no audit and no test selection, upgrade when a game outgrows a full verify run
+// Spec-driven development of any project: `node spec.ts [--root <project>] <command>` (plain node with type stripping, no dependency).
+// The rules are data (specs/spec-template.json of the project); the method is the afe-spec skill.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
@@ -32,12 +31,23 @@ export interface Template {
 	testCode: {
 		prefix: string;
 		minDigits: number;
-		kinds: Record<string, { description: string; roots: string[]; suffix: string }>;
+		kinds: Record<
+			string,
+			{ description: string; roots: string[]; suffix: string; style: TestStyle }
+		>;
 	};
 	risk: { levels: string[] };
 	sections: SectionDef[];
 	frontmatter: { titleMax: number; summaryMax: number };
 }
+
+/**
+ * How a test file names a test by its code:
+ * - `title`: the code opens a quoted title, `it('T-UNIT-001 adds', ...)`;
+ * - `name`: the code is in the function name, `func|def|fn|function test_t_unit_001_adds` (any case, underscores).
+ */
+export type TestStyle = 'title' | 'name';
+const STYLES: readonly string[] = ['title', 'name'];
 
 export interface Frontmatter {
 	code: string;
@@ -89,7 +99,7 @@ export interface TestDef {
 	kind: string;
 	file: string;
 	line: number;
-	/** The test starts with `pending()`: it runs nothing and proves nothing. */
+	/** The test is skipped, todo or pending: it runs nothing and proves nothing. */
 	pending: boolean;
 }
 
@@ -126,7 +136,7 @@ const KEYS: Record<string, true> = {
 };
 const LISTS: Record<string, true> = { refs: true, related: true, tests: true };
 
-/** `T-GOD-UNIT-001`: the capturing groups are the kind and the number. */
+/** `T-UNIT-001`: the capturing groups are the kind and the number. */
 const testCodeFormat = (t: Template): RegExp =>
 	new RegExp(
 		`^${t.testCode.prefix}-(${Object.keys(t.testCode.kinds).join('|')})-(\\d{${t.testCode.minDigits},})$`
@@ -147,7 +157,9 @@ const namedTests = (spec: Spec): string[] =>
 export function loadTemplate(root: string): Template {
 	const file = join(root, TEMPLATE_FILE);
 	if (!existsSync(file))
-		throw new Error(`no ${TEMPLATE_FILE}: copy templates/spec-template.json of the afe-godot-spec skill there`);
+		throw new Error(
+			`no ${TEMPLATE_FILE}: copy templates/spec-template.json of the afe-spec skill there`
+		);
 	const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
 	const t = (parsed ?? {}) as Record<string, unknown>;
 	const record = (value: unknown): Record<string, unknown> =>
@@ -213,11 +225,12 @@ export function loadTemplate(root: string): Template {
 				return (
 					Id.test(name) &&
 					typeof kind.suffix === 'string' &&
+					STYLES.includes(String(kind.style)) &&
 					Array.isArray(kind.roots) &&
 					kind.roots.length > 0
 				);
 			}),
-		'testCode.kinds: { KIND: { roots: [folders], suffix } } with uppercase KIND ids'
+		`testCode.kinds: { KIND: { roots: [folders], suffix, style: ${STYLES.join('|')} } } with uppercase KIND ids`
 	);
 	const levels = record(t.risk).levels;
 	need(
@@ -369,31 +382,73 @@ function walk(root: string, dir: string, out: string[]): void {
 	}
 }
 
-/** Every test code defined in a test file: `func test_T_GOD_UNIT_001_…()`. */
+/** A test the runner does not run: `it.skip(`, `test.todo(`, `xit(` ... right before the title. */
+const SKIPPED = /\b(?:(?:it|test|describe)\.(?:skip|todo|fixme)|xit|xdescribe)\s*\(\s*$/;
+/** A skipped group (`describe.skip(...) {`) ends at the next line that closes it at the opening indentation. */
+const SKIPPED_GROUP = /^([ \t]*)(?:(?:test\.)?describe\.(?:skip|todo|fixme)|xdescribe)\s*\(/gm;
+/** A function whose first statement skips it proves nothing: GUT `pending(`, pytest `pytest.skip(`. */
+const PENDING_BODY = /^\s*(?:pending|pytest\.skip)\(/;
+const COMMENT_LINE = /^\s*(?:#|\/\/)/;
+
+function skippedGroups(text: string): [number, number][] {
+	const ranges: [number, number][] = [];
+	for (const m of text.matchAll(SKIPPED_GROUP)) {
+		const from = m.index ?? 0;
+		const lineEnd = text.indexOf('\n', from);
+		const opening = text.slice(from, lineEnd < 0 ? text.length : lineEnd);
+		if (!/\{\s*$/.test(opening)) continue; // a one-line group holds no other test
+		const end = text.slice(from + m[0].length).search(new RegExp(`^${m[1]}\\}`, 'm'));
+		ranges.push([from, end < 0 ? text.length : from + m[0].length + end]);
+	}
+	return ranges;
+}
+
+/**
+ * Every test code defined in a test file, by the style of its kind (`title` or `name`, see TestStyle). A code in a
+ * comment, or inside a longer string, only mentions a test: it is not a definition.
+ */
 function scanTests(root: string, template: Template): { defs: TestDef[]; problems: Diagnostic[] } {
 	const defs: TestDef[] = [];
 	const problems: Diagnostic[] = [];
 	const format = testCodeFormat(template);
-	const definition = new RegExp(
-		`\\bfunc\\s+test_(${template.testCode.prefix.replaceAll('-', '_')}_(${Object.keys(template.testCode.kinds).join('|')})_\\d+)(?![A-Za-z0-9])`,
-		'gi'
-	);
+	const { prefix } = template.testCode;
 	for (const [kind, config] of Object.entries(template.testCode.kinds)) {
 		const files: string[] = [];
 		for (const folder of config.roots) walk(root, folder, files);
+		const definition =
+			config.style === 'title'
+				? new RegExp(`(['"\`])(${prefix}-[A-Z0-9]+-\\d+)(?![\\w-])`, 'g')
+				: new RegExp(
+						`\\b(?:func|def|fn|function)\\s+test_(${prefix.replaceAll('-', '_')}_[A-Z0-9]+_\\d+)(?![A-Za-z0-9])`,
+						'gi'
+					);
 		for (const file of files.sort()) {
 			if (!file.endsWith(config.suffix)) continue;
 			const text = readFileSync(join(root, file), 'utf8');
+			const groups = config.style === 'title' ? skippedGroups(text) : [];
 			for (const m of text.matchAll(definition)) {
 				const from = m.index ?? 0;
-				const code = m[1]!.toUpperCase().replaceAll('_', '-');
-				const stop = text.indexOf('\nfunc ', from + 1);
-				const body = text.slice(from + m[0].length, stop < 0 ? undefined : stop);
-				const first = body
-					.split('\n')
-					.slice(1)
-					.find((l) => l.trim() && !l.trim().startsWith('#'));
 				const line = text.slice(0, from).split('\n').length;
+				let code: string;
+				let pending: boolean;
+				if (config.style === 'title') {
+					code = m[2]!;
+					const before = text.slice(Math.max(0, from - 40), from); // a formatter may wrap the title below `it.skip(`
+					pending =
+						SKIPPED.test(before) || groups.some(([start, stop]) => from >= start && from < stop);
+				} else {
+					code = m[1]!.toUpperCase().replaceAll('_', '-');
+					const stop = text.slice(from + m[0].length).search(/\n[ \t]*(?:func|def|fn|function)\s/);
+					const body = text.slice(
+						from + m[0].length,
+						stop < 0 ? undefined : from + m[0].length + stop
+					);
+					const first = body
+						.split('\n')
+						.slice(1)
+						.find((l) => l.trim() && !COMMENT_LINE.test(l));
+					pending = PENDING_BODY.test(first ?? '');
+				}
 				const parts = format.exec(code);
 				if (!parts)
 					problems.push({
@@ -409,7 +464,7 @@ function scanTests(root: string, template: Template): { defs: TestDef[]; problem
 						rule: 'test-kind',
 						message: `${code} is a ${parts[1]} code but this is a ${kind} test file`
 					});
-				defs.push({ code, kind, file, line, pending: /^\s*pending\(/.test(first ?? '') });
+				defs.push({ code, kind, file, line, pending });
 			}
 		}
 	}
@@ -421,7 +476,7 @@ export function loadProject(root: string): Project {
 	const dir = join(root, SPECS_DIR);
 	if (!existsSync(dir))
 		throw new Error(
-			`no ${SPECS_DIR}/ folder in ${root}: is it a Godot game with specs? (afe-godot-spec skill)`
+			`no ${SPECS_DIR}/ folder in ${root}: is it a project with specs? (afe-spec skill)`
 		);
 	const specs: Spec[] = [];
 	const reading: Diagnostic[] = [];
@@ -767,11 +822,11 @@ export function generatedFiles(project: Project): { file: string; text: string }
 		'',
 		NOTICE,
 		'',
-		'Read this first to get the game: one row per spec. Then `spec.ts show <code>` for the full spec of what you touch,',
+		'Read this first to get the project: one row per spec. Then `spec.ts show <code>` for the full spec of what you touch,',
 		'`spec.ts impact <path>` for the specs covering a file (`specs/TESTS.md` is the map of every test code, to look one up,',
 		'never to read). A status followed by a risk (`implemented, high`) marks a spec whose tests run first. Spec codes are',
-		`\`${template.specCode.prefix}-<TYPE>-NNN\`, test codes \`${template.testCode.prefix}-<${kinds.join('|')}>-NNN\` (the start of a GUT test name).`,
-		'The rules are in `specs/spec-template.json`; the method is the `afe-godot-spec` skill.',
+		`\`${template.specCode.prefix}-<TYPE>-NNN\`, test codes \`${template.testCode.prefix}-<${kinds.join('|')}>-NNN\` (in the name or title of a test).`,
+		'The rules are in `specs/spec-template.json`; the method is the `afe-spec` skill.',
 		'',
 		'## Summary',
 		'',
@@ -856,7 +911,7 @@ function checkIndex(project: Project): Diagnostic[] {
 	});
 }
 
-/** Every problem of a game, sorted by file and line. */
+/** Every problem of a project, sorted by file and line. */
 export function check(root: string): Diagnostic[] {
 	const project = loadProject(root);
 	return [...project.reading, ...checkSpecs(project), ...checkIndex(project)].sort(
@@ -894,7 +949,7 @@ export function newSpec(root: string, type: string, title: string): string {
 		.map((s) => `${s.prefix}1`);
 	const kinds = Object.keys(template.testCode.kinds);
 	const fills: Record<string, string> = {
-		rules: 'When ..., the game shall ...',
+		rules: 'When ..., the system shall ...',
 		invariants: 'what must never happen',
 		acceptance: 'Given ..., When ..., Then ...',
 		decisions: 'what was chosen, and why'
@@ -911,7 +966,7 @@ export function newSpec(root: string, type: string, title: string): string {
 			);
 		else
 			body.push(
-				`<fill: ${section.kind === 'text' ? 'one paragraph: what this capability gives the player or the team' : 'optional: delete this section when nothing applies'}>`,
+				`<fill: ${section.kind === 'text' ? 'one paragraph: what this capability gives its users or the team' : 'optional: delete this section when nothing applies'}>`,
 				''
 			);
 	}
@@ -927,7 +982,7 @@ export function newSpec(root: string, type: string, title: string): string {
 			'status: draft',
 			`summary: <fill: one line, ${template.frontmatter.summaryMax} characters at most>`,
 			'refs:',
-			'  - <fill: a file or doc of the game this spec describes>',
+			'  - <fill: a file or doc of the project this spec describes>',
 			'related:',
 			'  - <fill: S-...>',
 			'tests:',
@@ -1040,7 +1095,7 @@ export function changedPaths(root: string): string[] {
 	return [...new Set([...changed, ...untracked])].sort();
 }
 
-const USAGE = `usage: node spec.ts [--root <game>] <command>
+const USAGE = `usage: node spec.ts [--root <project>] <command>
   check                    validate every spec, test code and the generated files (exit 1 on any problem)
   index [--check]          regenerate specs/INDEX.md and specs/TESTS.md; --check: exit 1 unless both are current
   new <TYPE> "<title>"     scaffold the next spec of a type (a draft)

@@ -52,17 +52,20 @@
 			"UNIT": {
 				"description": "a script or resource tested alone, no scene in the tree",
 				"roots": ["test/unit"],
-				"suffix": ".gd"
+				"suffix": ".gd",
+				"style": "name"
 			},
 			"SCENE": {
 				"description": "a scene instantiated and its nodes driven",
 				"roots": ["test/scene"],
-				"suffix": ".gd"
+				"suffix": ".gd",
+				"style": "name"
 			},
 			"E2E": {
 				"description": "the game as the player gets it: the main scene, assertions on its state",
 				"roots": ["test/e2e"],
-				"suffix": ".gd"
+				"suffix": ".gd",
+				"style": "name"
 			}
 		}
 	},

@@ -10,8 +10,8 @@ plan=${2:?usage: check-plan-specs.sh <game> plans/<feature>}
 src="$game/$plan/specs"
 [ -d "$src" ] || { echo "no $src folder" >&2; exit 2; }
 skills=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
-spec=$skills/afe-godot-spec/scripts/spec.ts
-[ -f "$spec" ] || { echo "the afe-godot-spec skill is missing: install it next to afe-godot-delegation-plan" >&2; exit 2; }
+spec=$skills/afe-spec/scripts/spec.ts
+[ -f "$spec" ] || { echo "the afe-spec skill is missing: install it next to afe-godot-delegation-plan" >&2; exit 2; }
 copied=()
 cleanup() {
 	for f in "${copied[@]}"; do rm -f "$game/specs/$f"; done

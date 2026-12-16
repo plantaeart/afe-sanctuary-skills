@@ -5,13 +5,13 @@
 #   --renderer: compat (default: 2D pixel art, web, low-end), forward (desktop 3D), mobile
 #   --gut:      a GUT release archive you downloaded (github.com/bitwes/Gut, "Source code (zip)" of a v9 tag);
 #               its addons/gut is copied into the game and enabled. Without it, install GUT yourself.
-# Needs the afe-godot-spec skill next to this one (specs/ and its tool), node and git. Never touches the network.
+# Needs the afe-godot-spec skill (the template) and the afe-spec skill (the tool) next to this one, node and git. Never touches the network.
 # GODOT overrides the godot binary used to read the engine version (GODOT_VERSION overrides that, e.g. 4.4).
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd -P)
 skills=$(cd "$here/../.." && pwd -P)
-spec=$skills/afe-godot-spec/scripts/spec.ts
+spec=$skills/afe-spec/scripts/spec.ts
 template=$skills/afe-godot-spec/templates/spec-template.json
 
 die() {
@@ -59,7 +59,7 @@ case "$slug" in
 -* | *[!a-z0-9-]*) die "'$slug' is not a slug: the folder name must be lowercase letters, digits and dashes" ;;
 esac
 if [ -e "$game" ] && [ -n "$(ls -A "$game" 2>/dev/null)" ]; then die "$game already exists and is not empty"; fi
-{ [ -f "$spec" ] && [ -f "$template" ]; } || die "the afe-godot-spec skill is missing: install it next to afe-godot-new"
+{ [ -f "$spec" ] && [ -f "$template" ]; } || die "the afe-spec and afe-godot-spec skills are missing: install them next to afe-godot-new"
 [ -z "$gut" ] || [ -f "$gut" ] || die "no such file: $gut"
 for tool in node git; do
 	command -v "$tool" >/dev/null 2>&1 || die "$tool is missing"

@@ -25,10 +25,10 @@ A skill that names another skill needs it. Install the whole bundle. When a skil
 
 | Bundle | Skills | Install |
 | --- | --- | --- |
-| Spec and test | `afe-spec`, `afe-testing`, `afe-verify`, `afe-test-ledger` (+ `afe-spec-retro`, `afe-delegation-plan` build on `afe-spec`) | `--skill afe-spec --skill afe-testing --skill afe-verify` |
+| Spec and test | `afe-spec` (holds the spec tool), `afe-testing`, `afe-verify`, `afe-test-ledger` (+ `afe-spec-retro`, `afe-delegation-plan` build on `afe-spec`) | `--skill afe-spec --skill afe-testing --skill afe-verify` |
 | Ship | `afe-commit`, `afe-verify`, `afe-version`, `afe-release` (+ `afe-ci-check`) | `--skill afe-commit --skill afe-verify --skill afe-version --skill afe-release` |
 | Maintain the sanctuary | `afe-sanctuary-skill-maintain`, `afe-sanctuary-skill-update` | `--skill afe-sanctuary-skill-maintain --skill afe-sanctuary-skill-update` |
-| Godot | the `afe-godot-*` skills (new, spec, testing, verify, art, commit, version, delegation-plan) | `--skill afe-godot-new` and what it names |
+| Godot | the `afe-godot-*` skills (new, spec, testing, verify, art, commit, version, delegation-plan) and `afe-spec` (the tool `afe-godot-spec` runs) | `--skill afe-spec --skill afe-godot-new` and what it names |
 | Graft | `afe-graft-publish`, `afe-ci-check`, `afe-commit`, `afe-release`, `afe-logo-creator` | `--skill afe-graft-publish` and what it names |
 
 `afe-get-context` points at the Ship bundle. The other skills stand alone.

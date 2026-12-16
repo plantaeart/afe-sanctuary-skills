@@ -2,6 +2,7 @@
 name: afe-spec
 description: Spec-first development method. Write or update the spec, get the user to validate it, then write tests carrying the spec codes, then the code; the spec changes in the same change as the behavior. Use when adding a feature, refactoring or fixing a bug, and whenever a spec, spec code, test code or specs folder is involved.
 license: MIT
+compatibility: The optional tool (scripts/spec.ts) runs on node 22.18+ (type stripping), no dependency; `impact` needs git.
 ---
 
 # Spec-first development
@@ -13,6 +14,25 @@ The spec is the source of truth for what the software does; tests and code follo
 Before writing anything, look for how this project already specifies behavior: a `specs/`, `docs/specs/`, `rfcs/` or `requirements/` folder, an index file, a template, a checker command, a numbering scheme, rules in AGENTS.md / README / CONTRIBUTING. Use them (template, code format, folder, validator). Only when nothing exists, use `references/spec-template.md` and ask the user where specs should live.
 
 Read the index (or search for the nouns of the change) and the specs the change touches **before** analysis: it replaces re-reading code to learn what exists.
+
+## The tool
+
+`scripts/spec.ts` checks and maintains the specs from the project's own rules file, `specs/spec-template.json` (types, statuses, sections, test kinds: data, never edited in the tool). Use the project's wrapper command if it has one; if not, and the user agrees, add a recipe to its `justfile` (or script) that runs `node <skills folder>/afe-spec/scripts/spec.ts "$@"`. Nothing is installed.
+
+First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-template.json`, adapt the types and the test kinds, run `index`. A test kind says where tests live (`roots`, `suffix`) and how a code names a test (`style`): `title` = the code opens a quoted title (`it('T-UNIT-014 ...')`), `name` = the code is in a function name (`def test_t_unit_014_...`, `func test_...`, any case). A skipped test (`it.skip`, `pending(`, `pytest.skip(`) proves nothing.
+
+| `spec.ts [--root <dir>] ...` | Does |
+| --- | --- |
+| `check` | validates specs, test codes and the generated files: `file:line rule message`, exit 1 on a problem (the gate) |
+| `index [--check]` | regenerates `specs/INDEX.md` (one row per spec: read it first) and `specs/TESTS.md` (every test code); `--check` exits 1 unless current |
+| `new <TYPE> "<title>"` | the next spec of a type, as a draft |
+| `next-test <KIND>` | the next free test code of a kind |
+| `show <code>` | a spec in full, plus a line per related spec |
+| `impact [path...]` | specs whose `refs` cover the paths (default: files changed in git) |
+| `status <code> <status>` | moves a spec along the lifecycle; refused when not allowed or incomplete |
+| `remove <code> --reason "..." [--replaced-by <code>]` | tombstone; prints the tests no other spec names |
+
+Run `check` after each spec edit and `index` after each change.
 
 ## What a spec is
 
