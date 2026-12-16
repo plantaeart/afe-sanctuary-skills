@@ -17,8 +17,10 @@ export interface SectionDef {
 	id: string;
 	heading: string;
 	required: boolean;
-	kind: 'text' | 'items' | 'list';
+	kind: 'text' | 'items' | 'list' | 'keys';
 	prefix?: string;
+	/** `keys` sections: a command (run from the project root) that prints the valid keys, one per line. */
+	source?: string[];
 }
 
 /** How a project runs its tests. Placeholders: `{pattern}` in `byCode` is a regex over the codes to run. */
@@ -320,10 +322,15 @@ export function loadTemplate(root: string): Template {
 					typeof s.id === 'string' &&
 					typeof s.heading === 'string' &&
 					typeof s.required === 'boolean' &&
-					['text', 'items', 'list'].includes(String(s.kind)) &&
-					(s.kind !== 'items' || typeof s.prefix === 'string')
+					['text', 'items', 'list', 'keys'].includes(String(s.kind)) &&
+					(s.kind !== 'items' || typeof s.prefix === 'string') &&
+					(s.source === undefined ||
+						(s.kind === 'keys' &&
+							Array.isArray(s.source) &&
+							s.source.length > 0 &&
+							s.source.every((x) => typeof x === 'string' && x !== '')))
 			),
-		'sections: [{ id, heading, required, kind: text|items|list, prefix for items }] with unique ids and headings'
+		'sections: [{ id, heading, required, kind: text|items|list|keys, prefix for items, source (a command) for keys }] with unique ids and headings'
 	);
 	need(
 		['rules', 'acceptance'].every((id) => sectionIds.includes(id)),
@@ -669,7 +676,19 @@ function valueLine(spec: Spec, value: string, key: string): number {
 	return start + offset + 1;
 }
 
-function checkSections(spec: Spec, template: Template, at: Report): void {
+/** The valid keys of a `keys` section: what its `source` command prints, one per line (blank lines ignored). */
+function keysFrom(root: string, def: SectionDef): Set<string> {
+	const [program, ...args] = def.source!;
+	try {
+		const out = execFileSync(program!, args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+		return new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
+	} catch (e) {
+		const why = e instanceof Error ? e.message.split('\n')[0] : String(e);
+		throw new Error(`## ${def.heading}: source \`${def.source!.join(' ')}\` failed: ${why}`);
+	}
+}
+
+function checkSections(spec: Spec, template: Template, at: Report, keysOf: (def: SectionDef) => Set<string> | undefined): void {
 	const seen = new Set<string>();
 	let last = -1;
 	for (const section of spec.sections) {
@@ -714,8 +733,23 @@ function checkSections(spec: Spec, template: Template, at: Report): void {
 				ids.add(item.id);
 			}
 		}
+		if (section.def.kind === 'keys') {
+			const valid = keysOf(section.def);
+			for (const [n, text] of section.lines.entries()) {
+				if (!text.startsWith('- ')) continue;
+				const key = /^- `([^`]+)`/.exec(text)?.[1];
+				const line = section.line + 1 + n;
+				if (!key) at(spec, line, 'item-format', `items of ## ${section.heading} start with a \`key\``);
+				else if (valid && !valid.has(key))
+					at(spec, line, 'key-unknown', `${key} is not a valid key for ## ${section.heading} (${section.def.source!.join(' ')})`);
+			}
+		}
 		const empty =
-			section.def.kind === 'items' ? !section.items.length : !section.lines.some((l) => l.trim());
+			section.def.kind === 'items'
+				? !section.items.length
+				: section.def.kind === 'keys'
+					? !section.lines.some((l) => l.startsWith('- '))
+					: !section.lines.some((l) => l.trim());
 		if (empty) at(spec, section.line, 'section-empty', `## ${section.heading} is empty`);
 	}
 	for (const def of template.sections)
@@ -780,6 +814,13 @@ function checkSpecs(project: Project, asSpec?: Spec, asStatus?: string): Diagnos
 		`^${template.specCode.prefix}-(${Object.keys(template.types).join('|')})-(\\d{${template.specCode.minDigits},})$`
 	);
 	const testFormat = testCodeFormat(template);
+	// A `keys` source runs once per check, and only when a spec has that section.
+	const keySets = new Map<string, Set<string>>();
+	const keysOf = (def: SectionDef): Set<string> | undefined => {
+		if (!def.source) return undefined;
+		if (!keySets.has(def.id)) keySets.set(def.id, keysFrom(root, def));
+		return keySets.get(def.id);
+	};
 	const byCode = new Map<string, Spec[]>();
 	for (const s of specs)
 		if (s.fm?.code) byCode.set(s.fm.code, [...(byCode.get(s.fm.code) ?? []), s]);
@@ -867,7 +908,7 @@ function checkSpecs(project: Project, asSpec?: Spec, asStatus?: string): Diagnos
 			continue;
 		}
 
-		checkSections(spec, template, at);
+		checkSections(spec, template, at, keysOf);
 		const acceptance = spec.sections.find((s) => s.def?.id === 'acceptance');
 		const codes = namedTests(spec);
 		for (const code of codes) named.add(code);

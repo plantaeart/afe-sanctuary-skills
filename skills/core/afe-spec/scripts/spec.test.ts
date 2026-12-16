@@ -195,6 +195,51 @@ describe('check', () => {
 	});
 });
 
+describe('keys sections', () => {
+	const withErrors = (source?: string[]) => ({
+		...TEMPLATE,
+		sections: [
+			...TEMPLATE.sections,
+			{ id: 'errors', heading: 'Errors', required: false, kind: 'keys', ...(source ? { source } : {}) }
+		]
+	});
+	/** The implemented spec with a `## Errors` section appended: `body` is its list. */
+	function withBody(source: string[] | undefined, body: string[]): string {
+		const root = project({ template: withErrors(source) });
+		put(root, 'keys.mjs', "console.log('a.b\\n\\nc.d  \\n');\n");
+		const file = 'specs/core/S-CORE-001.md';
+		put(root, file, `${readFileSync(join(root, file), 'utf8')}\n## Errors\n\n${body.join('\n')}\n`);
+		writeIndex(root);
+		return root;
+	}
+
+	it('accepts the keys the source command prints, one per line', () => {
+		const root = withBody(['node', 'keys.mjs'], ['- `a.b` when it fails', '- `c.d`']);
+		assert.deepEqual(check(root), []);
+	});
+
+	it('names an unknown key and an item that does not start with a `key`, with their lines', () => {
+		const root = withBody(['node', 'keys.mjs'], ['- `a.b` ok', '- `x.y` nope', '- plain text']);
+		const found = check(root).map((d) => `${d.rule}:${d.line}`);
+		const start = readFileSync(join(root, 'specs/core/S-CORE-001.md'), 'utf8').split('\n').findIndex((l) => l === '## Errors') + 1;
+		assert.deepEqual(found, [`key-unknown:${start + 3}`, `item-format:${start + 4}`]);
+	});
+
+	it('without a source only the format is checked, and an empty section is reported', () => {
+		assert.deepEqual(check(withBody(undefined, ['- `anything.goes` ok'])), []);
+		assert.deepEqual(rules(withBody(undefined, ['free text'])), ['section-empty']);
+	});
+
+	it('fails with the command and its error when the source cannot run', () => {
+		const root = withBody(['node', 'missing.mjs'], ['- `a.b`']);
+		assert.throws(() => check(root), /## Errors: source `node missing\.mjs` failed/);
+	});
+
+	it('refuses a source that is not a command', () => {
+		const template = { ...TEMPLATE, sections: [...TEMPLATE.sections, { id: 'errors', heading: 'Errors', required: false, kind: 'keys', source: 'keys.mjs' }] };
+		assert.throws(() => project({ template }), /sections:/);
+	});
+});
 describe('a YAML template', () => {
 	/** The test template as YAML text, with a comment (the reason to choose YAML). */
 	const yaml = (t: object) =>
