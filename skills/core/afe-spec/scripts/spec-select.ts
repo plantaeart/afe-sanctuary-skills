@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Which tests a change needs: the test files that reach the changed files through imports, then the tests of the specs
-// that list those files in `refs`. Plain node, no dependency; it lists tests, it never runs them (the runner is the
-// project's, see the afe-test-ledger skill for the filter flags).
+// that list those files in `refs`, then what the project's `select` rules add (app entry points, harness files, hubs
+// of data). It lists tests, it never runs them: `tests --run` does that from the template's `runners`.
 import { namedTests, type Project, type Template } from './spec-core.ts';
 import { buildGraph, reaching, under, type Graph } from './spec-graph.ts';
 
@@ -10,7 +10,7 @@ export interface Selected {
 	file: string;
 	/** The test codes to run in this file (every code the file defines when `whole`). */
 	codes: string[];
-	/** The whole file is reached by a change: run it as is. Otherwise only `codes`, by filter. */
+	/** The whole file is run as is. Otherwise only `codes`, by filter. */
 	whole: boolean;
 }
 
@@ -31,6 +31,8 @@ export interface SelectOptions {
 	kinds?: string[];
 	/** Follow imports all the way even for a hub file. */
 	transitive?: boolean;
+	/** Run the whole files that hold the chosen tests, not only the tests chosen by code. */
+	whole?: boolean;
 }
 
 const DEFAULTS = { hub: 0.25, hubTier: 'high' };
@@ -71,43 +73,78 @@ export function liveSpecsCovering(project: Project, path: string) {
 export function selectTests(project: Project, opts: SelectOptions, graph?: Graph): Plan {
 	const { root, template, tests } = project;
 	const g = graph ?? buildGraph(root, template);
-	const hubShare = template.select?.hub ?? DEFAULTS.hub;
-	const hubTier = template.select?.hubTier ?? DEFAULTS.hubTier;
-	const full = template.select?.full ?? [];
-	const { rank, none } = riskRanks(project);
+	const rules = template.select ?? {};
 	const levels = template.risk.levels;
+	const { rank, none } = riskRanks(project);
 	const tier = opts.tier && opts.tier !== 'all' ? levels.indexOf(opts.tier) : none;
 	if (tier < 0) throw new Error(`unknown tier ${opts.tier} (${levels.join(', ')}, all)`);
-	const hubLimit = levels.indexOf(hubTier);
+	const filtered = tier < none;
 	const kinds = opts.kinds?.map((k) => k.toUpperCase());
 	const notes: string[] = [];
 
-	const testFiles = [...g.files].filter((f) => kindOfFile(template, f)).sort();
+	const hubShare = rules.hub ?? DEFAULTS.hub;
+	const hubLimitOf = (path: string) =>
+		levels.indexOf(
+			(rules.hubData ?? []).some((r) => under(path, r))
+				? (rules.hubDataTier ?? levels[0]!)
+				: (rules.hubTier ?? DEFAULTS.hubTier)
+		);
+	const full = rules.full ?? [];
+	const ordered = rules.ordered ?? [];
+
+	/** A test file the runner can be given: a file of a kind with a `runSuffix` that lacks it only defines tests. */
+	const runnable = (file: string): boolean => {
+		const kind = kindOfFile(template, file);
+		const run = kind && template.testCode.kinds[kind]?.runSuffix;
+		return !!kind && (!run || file.endsWith(run));
+	};
+	const testFiles = [...g.files].filter(runnable).sort();
 	const wanted = (file: string) => !kinds || kinds.includes(kindOfFile(template, file) ?? '');
 	const whole = new Set<string>();
 	const codeSel = new Set<string>();
+	const defined = (file: string) => tests.filter((d) => d.file === file && !d.pending);
+
+	/** The tests of the listed kinds at the shell's risk and above: the app's entry points reach every feature. */
+	const addShell = (why: string) => {
+		const shell = rules.shell ?? {};
+		const shellKinds = shell.kinds ?? Object.keys(template.testCode.kinds);
+		const limit = levels.indexOf(shell.tier ?? levels[0]!);
+		const codes = tests.filter((d) => !d.pending && shellKinds.includes(d.kind) && (rank.get(d.code) ?? none) <= limit);
+		for (const d of codes) codeSel.add(d.code);
+		notes.push(
+			`${why}: the ${new Set(codes.map((d) => d.code)).size} ${shellKinds.join('/')} tests of ${levels[limit]} risk and above run too`
+		);
+	};
 
 	if (opts.all) for (const f of testFiles) whole.add(f);
 	else if (!opts.paths.length) notes.push('no changed file: nothing to run (--all selects every test)');
 	else if (opts.paths.some((p) => full.some((r) => under(p, r)))) {
 		notes.push('a project-wide file changed: every test is selected');
 		for (const f of testFiles) whole.add(f);
-	} else
+	} else {
+		for (const [kind, harness] of Object.entries(rules.harness ?? {}))
+			if (opts.paths.some((p) => harness.some((r) => under(p, r)))) {
+				notes.push(`the harness of ${kind} changed: every ${kind} test runs`);
+				for (const f of testFiles) if (kindOfFile(template, f) === kind) whole.add(f);
+			}
 		for (const path of opts.paths) {
+			const entry = (rules.shell?.paths ?? []).some((r) => under(path, r));
+			if (entry) addShell(`${path} is an app entry point`);
 			const exists = g.files.has(path);
-			let reach = exists ? [...reaching(g, [path])].filter((f) => kindOfFile(template, f)) : [];
+			let reach = exists ? [...reaching(g, [path])].filter(runnable) : [];
 			if (!opts.transitive && reach.length > hubShare * testFiles.length) {
-				// A hub is reached by too many test files to run them all: the files that name it, and the tests of
-				// `hubTier` and above among the ones that reach it through others.
+				// A hub is reached by too many test files to run them all: the files that name it, and the tests of the
+				// hub's tier and above among the ones that reach it through others.
 				const wide = new Set(reach);
-				reach = [...reaching(g, [path], true)].filter((f) => kindOfFile(template, f));
+				reach = [...reaching(g, [path], true)].filter(runnable);
 				const named = new Set(reach);
+				const limit = hubLimitOf(path);
 				const kept = tests.filter(
-					(d) => wide.has(d.file) && !named.has(d.file) && !d.pending && (rank.get(d.code) ?? none) <= hubLimit
+					(d) => wide.has(d.file) && !named.has(d.file) && !d.pending && (rank.get(d.code) ?? none) <= limit
 				);
 				for (const d of kept) codeSel.add(d.code);
 				notes.push(
-					`${path} is a hub (${wide.size} of ${testFiles.length} test files reach it): the files that name it run, plus ${kept.length} tests of ${hubTier} risk and above among the others (--transitive: all)`
+					`${path} is a hub (${wide.size} of ${testFiles.length} test files reach it): the files that name it run, plus ${kept.length} tests of ${levels[limit]} risk and above among the others (--transitive: all)`
 				);
 			}
 			for (const f of reach) whole.add(f);
@@ -116,26 +153,44 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 			notes.push(
 				`${path}: ${exists ? `${reach.length} test file(s) reach it` : 'gone from disk (the typecheck finds who imported it)'}; ${specs.length} spec(s) cover it`
 			);
-			if (exists && !reach.length && !specs.length && !kindOfFile(template, path))
-				notes.push(`  no test or spec reaches ${path}: only typecheck and lint cover it`);
+			if (exists && !reach.length && !specs.length && !kindOfFile(template, path)) {
+				if (!entry && (rules.shell?.fallback ?? []).some((r) => under(path, r)))
+					addShell(`  no test or spec reaches ${path}, a route`);
+				else notes.push(`  no test or spec reaches ${path}: only typecheck and lint cover it`);
+			}
 		}
+	}
 
 	const inTier = (code: string) => (rank.get(code) ?? none) <= tier;
-	const codesOf = (file: string) =>
-		tests.filter((d) => d.file === file && !d.pending && inTier(d.code)).map((d) => d.code);
 	const byFile = new Map<string, Selected>();
 	for (const file of [...whole].filter(wanted).sort()) {
-		const codes = codesOf(file);
-		if (codes.length || tier === none)
-			byFile.set(file, { kind: kindOfFile(template, file)!, file, codes, whole: true });
+		const kind = kindOfFile(template, file)!;
+		const codes = defined(file).map((d) => d.code);
+		// under a tier filter only the tests of that tier run: by code, not the file as it is
+		if (!filtered) byFile.set(file, { kind, file, codes, whole: true });
+		else if (codes.some(inTier)) byFile.set(file, { kind, file, codes: codes.filter(inTier), whole: false });
 	}
 	for (const code of [...codeSel].sort()) {
 		const def = tests.find((d) => d.code === code && !d.pending);
 		if (!def || !wanted(def.file) || !inTier(code)) continue;
-		const at = byFile.get(def.file) ?? { kind: def.kind, file: def.file, codes: [], whole: false };
-		if (!at.whole && !at.codes.includes(code)) at.codes.push(code);
-		byFile.set(def.file, at);
+		// A test defined in a helper runs inside the files of its kind that import the helper.
+		const homes = runnable(def.file)
+			? [def.file]
+			: [...reaching(g, [def.file])].filter((f) => runnable(f) && kindOfFile(template, f) === def.kind);
+		if (!homes.length)
+			notes.push(`${code} is defined in ${def.file}, which no file that runs imports: it does not run`);
+		for (const file of homes) {
+			const at = byFile.get(file) ?? { kind: def.kind, file, codes: [], whole: false };
+			if (!at.whole && !at.codes.includes(code)) at.codes.push(code);
+			byFile.set(file, at);
+		}
 	}
+	// A file whose tests need the ones before them, or any file with `whole`, runs as it is.
+	for (const s of byFile.values())
+		if (!s.whole && (opts.whole || ordered.includes(s.file))) {
+			s.whole = true;
+			s.codes = defined(s.file).map((d) => d.code);
+		}
 	return { tests: [...byFile.values()].sort((a, b) => a.file.localeCompare(b.file)), notes };
 }
 

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import {
 	check,
+	changedPaths,
 	impact,
 	loadTemplate,
 	newSpec,
@@ -194,6 +195,117 @@ describe('check', () => {
 	});
 });
 
+describe('a template key the tool does not know', () => {
+	const tooled = (extra: object) => () => project({ template: { ...TEMPLATE, ...extra } });
+
+	it('is refused at the top level, in select, in the shell rule, in audit and in a runner', () => {
+		assert.throws(tooled({ version: 1 }), /template: unknown key version/);
+		assert.throws(tooled({ select: { hubdata: ['src/'] } }), /select: unknown key hubdata/);
+		assert.throws(tooled({ select: { shell: { path: ['a'] } } }), /select\.shell: unknown key path/);
+		assert.throws(tooled({ audit: { maxRule: 3 } }), /audit: unknown key maxRule/);
+		const unit = { command: ['node'] };
+		assert.throws(tooled({ runners: { unit: { ...unit, byCodes: ['x'] } } }), /runners\.unit: unknown key byCodes/);
+		assert.throws(tooled({ runners: { unit: { ...unit, groups: { a: { rest: true, file: [] } } } } }), /runners\.unit\.groups\.a: unknown key file/);
+		assert.throws(tooled({ runners: { unit: { ...unit, prepare: { command: ['x'], skip: 'A' } } } }), /runners\.unit\.prepare: unknown key skip/);
+	});
+
+	it('names the keys that are allowed', () => {
+		assert.throws(tooled({ select: { e2e: ['tests/'] } }), /allowed: hub, hubTier/);
+	});
+});
+
+describe('a test kind without a style', () => {
+	it('is read as title style: the code opens a quoted title', () => {
+		const kinds = { UNIT: { description: 'unit', roots: ['src'], suffix: '.test.ts' } };
+		const root = project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } } });
+		assert.equal(loadTemplate(root).testCode.kinds.UNIT!.style, 'title');
+		assert.deepEqual(check(root), []);
+	});
+
+	it('refuses an unknown style', () => {
+		const kinds = { UNIT: { description: 'unit', roots: ['src'], suffix: '.test.ts', style: 'regex' } };
+		assert.throws(() => project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } } }), /style\?: title\|name/);
+	});
+});
+
+describe('keys sections', () => {
+	const withErrors = (source?: string[]) => ({
+		...TEMPLATE,
+		sections: [
+			...TEMPLATE.sections,
+			{ id: 'errors', heading: 'Errors', required: false, kind: 'keys', ...(source ? { source } : {}) }
+		]
+	});
+	/** The implemented spec with a `## Errors` section appended: `body` is its list. */
+	function withBody(source: string[] | undefined, body: string[]): string {
+		const root = project({ template: withErrors(source) });
+		put(root, 'keys.mjs', "console.log('a.b\\n\\nd.e  \\n');\n");
+		const file = 'specs/core/S-CORE-001.md';
+		put(root, file, `${readFileSync(join(root, file), 'utf8')}\n## Errors\n\n${body.join('\n')}\n`);
+		writeIndex(root);
+		return root;
+	}
+
+	it('accepts the keys the source command prints, one per line', () => {
+		const root = withBody(['node', 'keys.mjs'], ['- `a.b` when it fails', '- `d.e`']);
+		assert.deepEqual(check(root), []);
+	});
+
+	it('names an unknown key and an item that does not start with a `key`, with their lines', () => {
+		const root = withBody(['node', 'keys.mjs'], ['- `a.b` ok', '- `x.y` nope', '- plain text']);
+		const found = check(root).map((d) => `${d.rule}:${d.line}`);
+		const start = readFileSync(join(root, 'specs/core/S-CORE-001.md'), 'utf8').split('\n').findIndex((l) => l === '## Errors') + 1;
+		assert.deepEqual(found, [`key-unknown:${start + 3}`, `item-format:${start + 4}`]);
+	});
+
+	it('without a source only the format is checked, and an empty section is reported', () => {
+		assert.deepEqual(check(withBody(undefined, ['- `anything.goes` ok'])), []);
+		assert.deepEqual(rules(withBody(undefined, ['free text'])), ['section-empty']);
+	});
+
+	it('fails with the command and its error when the source cannot run', () => {
+		const root = withBody(['node', 'missing.mjs'], ['- `a.b`']);
+		assert.throws(() => check(root), /## Errors: source `node missing\.mjs` failed/);
+	});
+
+	it('refuses a source that is not a command', () => {
+		const template = { ...TEMPLATE, sections: [...TEMPLATE.sections, { id: 'errors', heading: 'Errors', required: false, kind: 'keys', source: 'keys.mjs' }] };
+		assert.throws(() => project({ template }), /sections:/);
+	});
+});
+describe('a YAML template', () => {
+	/** The test template as YAML text, with a comment (the reason to choose YAML). */
+	const yaml = (t: object) =>
+		`# the rules\n${Object.entries(t)
+			.map(([k, v]) => `${k}: ${JSON.stringify(v)}`)
+			.join('\n')}\n`;
+
+	it('is read from specs/spec-template.yaml, and the folder check does not take it for a stray file', () => {
+		const root = project();
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', yaml(TEMPLATE));
+		writeIndex(root);
+		assert.deepEqual(check(root), []);
+		assert.match(readFileSync(join(root, 'specs/INDEX.md'), 'utf8'), /rules are in `specs\/spec-template\.yaml`/);
+	});
+
+	it('refuses two templates at once, and names the file of an invalid one', () => {
+		const root = project();
+		put(root, 'specs/spec-template.yaml', yaml(TEMPLATE));
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml and specs\/spec-template\.json/);
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', 'specCode: nope\n');
+		assert.throws(() => loadTemplate(root), /specs\/spec-template\.yaml is invalid/);
+	});
+
+	it('reports a YAML syntax error with the file and the line', () => {
+		const root = project();
+		rmSync(join(root, 'specs/spec-template.json'));
+		put(root, 'specs/spec-template.yaml', 'a: 1\nb: &anchor 2\n');
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml: yaml line 2/);
+	});
+});
+
 describe('kinds that share a suffix', () => {
 	it('excludeSuffix keeps a kind from claiming the files of a narrower kind', () => {
 		const shared = structuredClone(TEMPLATE) as typeof TEMPLATE & {
@@ -217,12 +329,12 @@ describe('template', () => {
 	it('ships a default that the checker accepts, and a Godot one in its own skill', () => {
 		const here = dirname(new URL(import.meta.url).pathname);
 		for (const file of [
-			join(here, '../templates/spec-template.json'),
+			join(here, '../templates/spec-template.yaml'),
 			join(here, '../../../domain/afe-godot-spec/templates/spec-template.json')
 		]) {
 			const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
 			dirs.push(root);
-			put(root, 'specs/spec-template.json', readFileSync(file, 'utf8'));
+			put(root, `specs/spec-template.${file.split('.').pop()}`, readFileSync(file, 'utf8'));
 			assert.doesNotThrow(() => loadTemplate(root), file);
 			writeIndex(root);
 			assert.deepEqual(check(root), [], file);
@@ -232,19 +344,9 @@ describe('template', () => {
 	it('is required to be there and valid', () => {
 		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
 		dirs.push(root);
-		assert.throws(() => loadTemplate(root), /spec-template\.json/);
+		assert.throws(() => loadTemplate(root), /spec-template\.yaml/);
 	});
 
-	it('requires every test kind to say how its tests are found', () => {
-		const bad = structuredClone(TEMPLATE) as typeof TEMPLATE & {
-			testCode: { kinds: Record<string, Record<string, unknown>> };
-		};
-		delete bad.testCode.kinds.UNIT!.style;
-		const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
-		dirs.push(root);
-		put(root, 'specs/spec-template.json', JSON.stringify(bad));
-		assert.throws(() => loadTemplate(root), /style/);
-	});
 });
 
 describe('commands', () => {
@@ -332,5 +434,23 @@ describe('as a program', () => {
 		const root = project();
 		const out = execFileSync(process.execPath, [join(link, 'spec.ts'), '--root', root, 'check'], { encoding: 'utf8' });
 		assert.match(out, /spec check: ok/);
+	});
+});
+
+describe('changed paths against a ref', () => {
+	const identity = { GIT_AUTHOR_NAME: 't', GIT_COMMITTER_NAME: 't', GIT_AUTHOR_EMAIL: ['t', 'example.invalid'].join('@'), GIT_COMMITTER_EMAIL: ['t', 'example.invalid'].join('@') };
+	const git = (root: string, ...args: string[]) => execFileSync('git', args, { cwd: root, env: { ...process.env, ...identity }, stdio: 'pipe' });
+
+	it('lists what differs from the ref plus untracked files, and refuses a ref that git would read as an option', () => {
+		const root = project();
+		git(root, 'init', '-q', '-b', 'main');
+		git(root, 'add', '-A');
+		git(root, 'commit', '-q', '-m', 'one');
+		put(root, 'src/add.ts', 'export const add = 2;\n');
+		git(root, 'commit', '-q', '-am', 'two');
+		put(root, 'notes.txt', 'new\n');
+		assert.deepEqual(changedPaths(root, 'HEAD~1'), ['notes.txt', 'src/add.ts']);
+		assert.deepEqual(changedPaths(root), ['notes.txt']);
+		assert.throws(() => changedPaths(root, '--output=x'), /takes a git ref/);
 	});
 });
