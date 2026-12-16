@@ -105,7 +105,7 @@ export function renderGallery(items: Item[], title: string, template: string): s
 }
 
 function readTemplate(): string {
-	return readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'gallery.template.html'), 'utf8');
+	return readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'assets', 'gallery.template.html'), 'utf8');
 }
 
 export function build(root: string, outDir: string | undefined, title: string): { page: string; count: number } {

@@ -1,3 +1,4 @@
+#!/usr/bin/env -S godot --headless --script
 extends SceneTree
 ## Builds a SpriteFrames resource from a sprite sheet (one row, frames left to right)
 ## and saves it. Usage, from the game's folder (the sheet must be imported first: the

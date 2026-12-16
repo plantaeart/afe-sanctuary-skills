@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Safety checks on every script the repo ships (skills/**/scripts and scripts/).
+#   - a skill's scripts/ holds runnable scripts only, each with a shebang and the executable bit
 #   - bash -n and shellcheck on .sh, py_compile on .py
 #   - deny-list of dangerous patterns (no network, no remote exec, no destructive rm)
 # Strict in CI (a missing shellcheck fails), lenient locally.
@@ -34,6 +35,14 @@ while IFS= read -r -d '' f; do
 		fail "$f: executable or shebang file of a type this checker does not scan"
 	fi
 done < <(find skills scripts -type f -print0)
+
+# A skill's scripts/ holds runnable scripts only: each one has a shebang and the executable bit. Projects that
+# install the skill check the same rule (afe-ci-check validate-skills.sh); data goes in assets/ or references/.
+for f in skills/*/*/scripts/*; do
+	[ -f "$f" ] || continue
+	[ -x "$f" ] || fail "$f: not executable (chmod +x); data files belong in the skill's assets/ or references/"
+	[ "$(head -c 2 "$f" 2>/dev/null)" = "#!" ] || fail "$f: no shebang line (#!/usr/bin/env <interpreter>)"
+done
 
 for f in "${shells[@]}"; do
 	bash -n "$f" || fail "$f: syntax error"

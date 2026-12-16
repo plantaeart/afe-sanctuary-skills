@@ -68,8 +68,24 @@ has "deny-list" "pipe to shell"
 rm -f "$skill/scripts/RUN.SH"
 
 printf '#!/usr/bin/env bash\necho ok\n' >"$skill/scripts/ok.sh"
+chmod +x "$skill/scripts/ok.sh"
 gate "a clean shell script passes" 0
 rm -f "$skill/scripts/ok.sh"
+
+# A skill's scripts/ holds runnable scripts only, each with a shebang and the executable bit.
+printf 'echo ok\n' >"$skill/scripts/plain.sh"
+chmod +x "$skill/scripts/plain.sh"
+gate "a script without a shebang is rejected" 1
+has "names the missing shebang" "no shebang line"
+rm -f "$skill/scripts/plain.sh"
+printf '#!/usr/bin/env bash\necho ok\n' >"$skill/scripts/noexec.sh"
+gate "a script without the executable bit is rejected" 1
+has "names the missing bit" "not executable"
+rm -f "$skill/scripts/noexec.sh"
+printf '<p>template</p>\n' >"$skill/scripts/page.html"
+gate "a data file in scripts/ is rejected" 1
+has "points to assets/" "assets/"
+rm -f "$skill/scripts/page.html"
 
 # run-tests.sh: every language has a runner, a failing test fails, an unknown language is an error.
 expect "no tests is fine" 0 bash scripts/run-tests.sh
