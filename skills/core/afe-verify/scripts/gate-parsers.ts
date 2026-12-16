@@ -17,7 +17,8 @@ export interface Failures {
 	found: number;
 }
 
-const plain = (log: string) => log.replace(/\x1b\[[0-9;]*m/g, '');
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+const plain = (log: string) => log.replace(ANSI, '');
 const unique = (items: string[]) => [...new Set(items)].sort();
 
 function vitest(lines: string[]): Failures {

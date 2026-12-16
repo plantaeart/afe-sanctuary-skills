@@ -178,7 +178,7 @@ export function parseYaml(text: string): unknown {
 	const lines = linesOf(text);
 	let pos = 0;
 
-	const node = (indent: number): unknown => {
+	const node = (_indent: number): unknown => {
 		const line = lines[pos]!;
 		if (isSeq(line.text)) return seq(line.indent);
 		if (entry(line.text)) return map(line.indent);

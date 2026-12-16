@@ -164,7 +164,7 @@ describe('the commands of a selection', () => {
 	});
 
 	it('plans a prepare step once per runner that runs, unless its skip variable is set', () => {
-		const withPrepare = { ...runners(), e2e: { ...runners().e2e, prepare: { command: ['node', 'build.mjs'], skipIfEnv: 'SKIP_BUILD', then: { SKIP_BUILD: '1' } } } };
+		const withPrepare = { ...runners(), e2e: { ...runners().e2e, prepare: { command: ['node', 'build.mjs'], skipIfEnv: 'SKIP_BUILD', setEnv: { SKIP_BUILD: '1' } } } };
 		const root = project(withPrepare);
 		assert.deepEqual(all(root).prepare.map((p) => [p.runner, p.command]), [['e2e', ['node', 'build.mjs']]]);
 		put(root, 'src/e.ts', 'export const e = 1;\n');
@@ -223,7 +223,7 @@ describe('running them', () => {
 	});
 
 	it('stops a group at its first failing invocation, and runs the prepare step first, once', async () => {
-		const withPrepare = { unit: { ...runners().unit, prepare: { command: ['node', 'run.mjs', 'prepare'], then: { BUILT: '1' } } } };
+		const withPrepare = { unit: { ...runners().unit, prepare: { command: ['node', 'run.mjs', 'prepare'], setEnv: { BUILT: '1' } } } };
 		const root = project(withPrepare, UNIT_ONLY);
 		put(root, 'src/c.test.ts', "it('T-UNIT-004 c', () => 1);\n");
 		put(root, 'src/a.ts', 'export const a = 1;\n');
@@ -234,7 +234,7 @@ describe('running them', () => {
 		const calls = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
 		assert.equal(calls[0].name, 'prepare');
 		assert.equal(calls.filter((c: { name: string }) => c.name === 'prepare').length, 1);
-		assert.equal(calls[1].env.BUILT, '1', 'the prepare step\'s `then` environment reaches the runs');
+		assert.equal(calls[1].env.BUILT, '1', 'the prepare step\'s `setEnv` environment reaches the runs');
 		rmSync(log);
 		const broken = await run(root, planOf(root, ['src/a.ts']), { sink: () => {}, env: { LOG: log, FAIL: 'prepare' } });
 		assert.equal(broken, 1);
