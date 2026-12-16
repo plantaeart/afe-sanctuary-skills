@@ -117,12 +117,19 @@ for f in "${htmls[@]}"; do
 done
 
 # A file several skills read is shipped as a copy in each (skills install separately). The copies must stay identical.
-canonical=skills/core/afe-spec/scripts/yaml-lite.ts
-if [ -f "$canonical" ]; then
+# Each entry: the file name, then the copy that is the source of truth.
+shared=(
+	"yaml-lite.ts skills/core/afe-spec/scripts/yaml-lite.ts"
+	"config-get.ts skills/core/afe-commit/scripts/config-get.ts"
+)
+for entry in "${shared[@]}"; do
+	name=${entry%% *}
+	canonical=${entry#* }
+	[ -f "$canonical" ] || continue
 	while IFS= read -r -d '' f; do
 		[ "$f" = "$canonical" ] || cmp -s "$canonical" "$f" || fail "$f: differs from $canonical (copy it over, byte for byte)"
-	done < <(find skills -type f -name yaml-lite.ts -print0)
-fi
+	done < <(find skills -type f -name "$name" -print0)
+done
 
 [ "$status" -eq 0 ] && echo "check-scripts: OK (${#shells[@]} shell, ${#pys[@]} python, ${#jss[@]} js/ts, ${#gds[@]} gdscript, ${#htmls[@]} html)"
 exit "$status"

@@ -113,5 +113,13 @@ gate "an identical copy of yaml-lite.ts passes" 0
 printf 'export const a = 2;\n' >>"$skill/scripts/yaml-lite.ts"
 gate "a copy that differs is an error" 1
 has "names the canonical file" "skills/core/afe-spec/scripts/yaml-lite.ts"
+rm -f "$skill/scripts/yaml-lite.ts"
+mkdir -p "$root/skills/core/afe-commit/scripts"
+printf '#!/usr/bin/env node\nexport const g = 1;\n' >"$root/skills/core/afe-commit/scripts/config-get.ts"
+chmod +x "$root/skills/core/afe-commit/scripts/config-get.ts"
+printf '#!/usr/bin/env node\nexport const g = 2;\n' >"$skill/scripts/config-get.ts"
+chmod +x "$skill/scripts/config-get.ts"
+gate "a config-get.ts that differs is an error" 1
+has "names its canonical file" "skills/core/afe-commit/scripts/config-get.ts"
 [ "$fails" -eq 0 ] || exit 1
 echo "scripts-gate.test: OK"

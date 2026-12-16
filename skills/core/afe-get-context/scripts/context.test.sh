@@ -48,5 +48,14 @@ has "the counts line" "Test codes in titles: UNIT 12."
 lacks "not the whole index" "A long row that must not be printed"
 has "the way in" "specs/INDEX.md"
 
+# --- the project's own footer: .agents/context-footer.md, printed as it is, last
+lacks "no footer file, nothing added" "WORKFLOW-MARKER"
+mkdir -p .agents
+printf '## Workflow\n\nWORKFLOW-MARKER: analyse, plan, stop.\n' >.agents/context-footer.md
+run
+has "the footer is printed" "WORKFLOW-MARKER: analyse, plan, stop."
+has "with its own heading" "## Workflow"
+case "$out" in *"WORKFLOW-MARKER: analyse, plan, stop." | *"WORKFLOW-MARKER: analyse, plan, stop."$'\n') ;; *) echo "FAIL: the footer is not last" >&2; fails=$((fails + 1)) ;; esac
+
 [ "$fails" -eq 0 ] || { echo "context.test.sh: $fails failure(s)" >&2; exit 1; }
 echo "PASS context.sh"

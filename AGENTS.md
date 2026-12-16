@@ -33,6 +33,19 @@ A skill that names another skill needs it. Install the whole bundle. When a skil
 
 `afe-get-context` points at the Ship bundle. The other skills stand alone.
 
+## Project settings: `.agents/skills.config.yaml`
+
+What differs from one project to the next is data in the project, validated by the skill that reads it; the skill never changes. Each skill has its own section and refuses an unknown key (a typo must not switch a setting off):
+
+| Section | Read by | Holds |
+| --- | --- | --- |
+| `verify:` | `afe-verify` (`gate.ts`) | the gate's steps, parallelism, cleanup, retry parsers |
+| `project:` | `afe-commit`, `afe-version`, `afe-release` | `versionFile`, `tagPrefix`, `tagVariants`, `base` |
+| `version:` | `afe-version` | `changelog`, `tool` (the project's own bump command) |
+| `release:` | `afe-release` | the container image to push |
+
+`afe-spec` reads `specs/spec-template.yaml` (its own rules file) and `afe-get-context` prints `.agents/context-footer.md` as it is. The reader is `yaml-lite.ts` (a YAML subset, no dependency); bash scripts call `config-get.ts`. Skills install separately, so each one that reads the file carries a copy of those two files, and `scripts/check-scripts.sh` fails when a copy differs from its source of truth (`afe-spec` for `yaml-lite.ts`, `afe-commit` for `config-get.ts`). Change the source, then copy it over. A project with no config file works with each skill's defaults and needs no node for the bash scripts.
+
 ## Rules for working here
 
 - **Generic first.** Project constants become flags, template values or reads of the project's own files. No project names, absolute paths, emails, tokens or internal URLs (`scripts/scan-private.sh` enforces part of it).

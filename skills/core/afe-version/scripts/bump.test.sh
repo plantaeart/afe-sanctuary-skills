@@ -100,5 +100,69 @@ expect "an unknown level is a usage error" 2
 run
 expect "no level is a usage error" 2
 
+# --- the project's settings in .agents/skills.config.yaml (read with node)
+conf() { mkdir -p "$proj/.agents"; printf '%s\n' "$1" >"$proj/.agents/skills.config.yaml"; }
+cat >"$dir/tool.mjs" <<'EOF'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+const [, , level, version] = process.argv;
+appendFileSync('tool.log', `${level} ${version}\n`);
+if (process.env.TOOL_FAIL) process.exit(3);
+const p = JSON.parse(readFileSync('package.json', 'utf8'));
+const [a, b, c] = p.version.split('.').map(Number);
+p.version = process.env.TOOL_WRONG ? '9.9.9' : level === 'minor' ? `${a}.${b + 1}.0` : level === 'major' ? `${a + 1}.0.0` : `${a}.${b}.${c + 1}`;
+writeFileSync('package.json', `${JSON.stringify(p, null, 2)}\n`);
+EOF
+tooled() { project package.json "$pkg"; cp "$dir/tool.mjs" "$proj/tool.mjs"; conf $'version:\n  tool: [node, tool.mjs, "{level}", "{version}"]'; }
+
+tooled
+run minor
+expect "the project's own tool does the bump" 0
+has "result" "1.2.3 -> 1.3.0 (minor)"
+file_has "the tool wrote the manifest" package.json '"version": "1.3.0"'
+file_has "the tool got the level and the version" tool.log "minor 1.3.0"
+file_has "the changelog is released" CHANGELOG.md "## [1.3.0] - "
+
+tooled
+TOOL_FAIL=1 run minor
+expect "a failing tool fails the bump" 1
+file_has "the manifest is as it was" package.json '"version": "1.2.3"'
+file_lacks "and the changelog" CHANGELOG.md "## [1.3.0]"
+
+tooled
+TOOL_WRONG=1 run minor
+expect "a tool that sets another version is refused" 1
+has "the version it was told is named" "expected 1.3.0"
+
+tooled
+printf '# Changelog\n\n## [Unreleased]\n\n## [1.0.0] - 2020-01-01\n- old\n' >"$proj/CHANGELOG.md"
+run minor
+expect "an empty Unreleased is refused" 1
+[ ! -e "$proj/tool.log" ] || { echo "FAIL: the tool ran before the changelog was checked" >&2; fails=$((fails + 1)); }
+
+project VERSION "3.0.0"
+rm "$proj/VERSION"
+mkdir -p "$proj/app" "$proj/docs"
+printf '3.0.0\n' >"$proj/app/VERSION"
+mv "$proj/CHANGELOG.md" "$proj/docs/CHANGES.md"
+conf $'project:\n  versionFile: app/VERSION\nversion:\n  changelog: docs/CHANGES.md'
+run patch
+expect "versionFile and changelog come from the file" 0
+file_has "the manifest" app/VERSION "3.0.1"
+file_has "the changelog" docs/CHANGES.md "## [3.0.1] - "
+
+project package.json "$pkg"
+printf '3.0.0\n' >"$proj/OTHER"
+conf $'project:\n  versionFile: nope.json'
+run patch --file package.json
+expect "--file beats the file" 0
+file_has "the named manifest" package.json '"version": "1.2.4"'
+
+project package.json "$pkg"
+conf $'version:\n  tol: [x]'
+run patch
+expect "an unknown key is refused" 2
+has "with the allowed keys" "version: unknown key tol (allowed: changelog, tool)"
+file_has "nothing was touched" package.json '"version": "1.2.3"'
+
 [ "$fails" -eq 0 ] || { echo "bump.test.sh: $fails failure(s)" >&2; exit 1; }
 echo "PASS bump.sh"

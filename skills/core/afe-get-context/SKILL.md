@@ -11,7 +11,7 @@ Orient before you edit. A dozen exploratory reads become one snapshot plus the f
 ## 1. Take the snapshot
 
 ```bash
-bash scripts/context.sh [dir]     # this skill's script; read-only, prints markdown
+bash scripts/context.sh [dir]     # this skill's script; read-only, prints markdown (then `.agents/context-footer.md` of the project, as it is, if there is one)
 ```
 
 It prints: name and one-line summary, manifests and version, the docs to read first, commands the project declares (package scripts, `just`/`make` targets, pyproject), tool versions, CI config, test file count, git branch / uncommitted files / recent commits, and every installed agent skill with its description. It writes nothing and never touches the network.
