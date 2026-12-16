@@ -17,6 +17,7 @@ import {
 	showSpec,
 	writeIndex
 } from './spec-core.ts';
+import { auditProject, gitInfo, renderAudit } from './spec-audit.ts';
 import { contextPack } from './spec-context.ts';
 import { renderPlan, selectTests } from './spec-select.ts';
 
@@ -31,6 +32,9 @@ const USAGE = `usage: node spec.ts [--root <project>] <command>
                            the tests a change needs: test files that reach the paths through imports, then the tests of
                            the specs covering them (default paths: files changed in git); lists, never runs
   context <spec|test|path> one page: the rules, where each is proved (file:lines), refs, related specs
+  audit [--all] [--drift] [--strict]
+                           what no spec covers yet, specs that may be stale or too big, untagged and duplicate tests;
+                           never a gate unless --strict (exit 1 on a warning)
   status <code> <status>   move a spec along the lifecycle (checked)
   remove <code> --reason "..." [--replaced-by <code>]   turn a spec into a tombstone; prints the tests to delete`;
 
@@ -118,6 +122,19 @@ export function main(argv: string[]): number {
 				});
 				console.log(json ? JSON.stringify(plan, null, 2) : renderPlan(plan).trimEnd());
 				return 0;
+			}
+			case 'audit': {
+				const flag = (name: string): boolean => {
+					const at = rest.indexOf(name);
+					if (at >= 0) rest.splice(at, 1);
+					return at >= 0;
+				};
+				const result = auditProject(loadProject(root), { git: gitInfo(root) });
+				const strict = flag('--strict');
+				console.log(
+					renderAudit(result, { all: flag('--all'), drift: flag('--drift') }).trimEnd()
+				);
+				return strict && result.findings.some((f) => f.level === 'warn') ? 1 : 0;
 			}
 			case 'context':
 				need(1);

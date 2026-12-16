@@ -133,6 +133,16 @@ describe('check', () => {
 		assert.ok(rules(root).includes('test-skipped'));
 	});
 
+	it('counts a test inside a skipped describe as skipped, and one after it as live', () => {
+		const root = project({
+			test: "describe.skip('group', () => {\n\tit('T-UNIT-001 a', () => {});\n});\n\nit('T-UNIT-002 b', () => {});\n",
+			specTests: ['T-UNIT-001']
+		});
+		const skipped = check(root).filter((d) => d.rule === 'test-skipped');
+		assert.equal(skipped.length, 1);
+		assert.match(skipped[0]!.message, /T-UNIT-001/);
+	});
+
 	it('flags a test code that no spec names (orphan) and a code defined twice', () => {
 		const root = project({
 			test: "it('T-UNIT-001 a', () => {});\nit('T-UNIT-002 b', () => {});\nit('T-UNIT-001 c', () => {});\n"

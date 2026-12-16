@@ -38,6 +38,21 @@ export interface Template {
 	risk: { levels: string[] };
 	sections: SectionDef[];
 	frontmatter: { titleMax: number; summaryMax: number };
+	/** What `audit` looks at; every key is optional. */
+	audit?: {
+		/** A spec with more rules than this should be split (default 10). */
+		maxRules?: number;
+		/** A ref named by more specs than this is shared: its changes never count as drift (default 5). */
+		sharedRefs?: number;
+		/** Titles of tests in different files sharing at least this share of their words are listed (0 to 1, default 0.8). */
+		similarTitle?: number;
+		/** Code under these folders, with one of `sourceExts`, minus `ignoreSuffixes`, should be a ref of some spec. */
+		sourceRoots?: string[];
+		sourceExts?: string[];
+		ignoreSuffixes?: string[];
+		/** Concept docs: each `.md` under it should be a ref of some spec (default `docs`). */
+		docsDir?: string;
+	};
 	/** How `tests` picks tests for a change; every key is optional. */
 	select?: {
 		/** A file reached by more than this share of the test files is a hub (default 0.25). */
@@ -270,6 +285,19 @@ export function loadTemplate(root: string): Template {
 	need(
 		['rules', 'acceptance'].every((id) => sectionIds.includes(id)),
 		'sections: the checker needs a rules section and an acceptance section'
+	);
+	const audit = record(t.audit);
+	need(
+		['maxRules', 'sharedRefs', 'similarTitle'].every(
+			(k) => audit[k] === undefined || typeof audit[k] === 'number'
+		) &&
+			['sourceRoots', 'sourceExts', 'ignoreSuffixes'].every(
+				(k) =>
+					audit[k] === undefined ||
+					(Array.isArray(audit[k]) && (audit[k] as unknown[]).every((v) => typeof v === 'string'))
+			) &&
+			(audit.docsDir === undefined || typeof audit.docsDir === 'string'),
+		'audit: { maxRules, sharedRefs, similarTitle: numbers; sourceRoots, sourceExts, ignoreSuffixes: lists of strings; docsDir: a folder } (every key optional)'
 	);
 	const select = record(t.select);
 	const strings = (value: unknown) =>

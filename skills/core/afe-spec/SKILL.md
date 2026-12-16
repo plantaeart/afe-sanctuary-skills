@@ -30,6 +30,7 @@ First use: create `specs/`, copy `templates/spec-template.json` to `specs/spec-t
 | `show <code>` | a spec in full, plus a line per related spec |
 | `impact [path...]` | specs whose `refs` cover the paths (default: files changed in git) |
 | `tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--json]` | the tests a change needs, chosen by the project's own import graph and spec `refs` (default paths: files changed in git); it lists them, the project's runner runs them. A file reached by most test files is a hub: only the files naming it run, plus high-risk tests (`--transitive` lifts that). Optional `select` block of the template: `hub`, `hubTier`, `full`, `extensions`, `roots` |
+| `audit [--all] [--drift] [--strict]` | coverage and drift, never a gate unless `--strict`: code and docs no spec lists in `refs`, specs with too many rules, a ref that changed after its spec (needs git), test files with no code, near-duplicate test titles. Optional `audit` block of the template: `maxRules`, `sharedRefs`, `similarTitle`, `sourceRoots`, `sourceExts`, `ignoreSuffixes`, `docsDir` |
 | `context <spec\|test\|path>` | one page: the rules, where each is proved (`file:lines`, so a test is read alone), refs, related specs |
 | `status <code> <status>` | moves a spec along the lifecycle; refused when not allowed or incomplete |
 | `remove <code> --reason "..." [--replaced-by <code>]` | tombstone; prints the tests no other spec names |
