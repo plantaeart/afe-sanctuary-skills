@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Tests for the afe-graft-publish scripts, on throwaway git repos. Fake secrets are built at run time.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

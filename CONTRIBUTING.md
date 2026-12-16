@@ -23,6 +23,7 @@ Skills we do not own do not go in `skills/`: add a line to `third-party.tsv` ins
 | README skill list up to date | `scripts/gen-readme.sh --check` |
 | No local paths, emails, tokens or private project names | `scripts/scan-private.sh`, gitleaks |
 | Scripts: shellcheck-clean; no network, no `curl \| sh`, no `eval`, no destructive `rm`, no `sudo` | `scripts/check-scripts.sh` |
+| A skill's `scripts/` holds runnable scripts only, each with a shebang (`#!/usr/bin/env <interpreter>`) and the executable bit; templates and data go in `assets/` or `references/` | `scripts/check-scripts.sh` |
 | Every file is a scanned script type (`sh`, `py`, `js`, `mjs`, `cjs`, `ts`, `gd`, `html`) or plain data (`md`, `txt`, `json`, `tscn`, `godot`, `yml`, `yaml`, `csv`, `tsv`, `svg`); anything else, or an executable or shebang file of another type, is an error | `scripts/check-scripts.sh` |
 | Every test file runs: `*.test.sh` (bash), `*.test.py` (python3), `*.test.ts\|mjs\|js\|cjs` (node); a test in another language is an error | `scripts/run-tests.sh` |
 | Workflows pinned and least-privilege | zizmor |

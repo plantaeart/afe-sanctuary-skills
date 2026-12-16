@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Pictures of a web app's real UI: named scenes driven by Playwright, one PNG per state, theme and screen size.
 // Usage: node .agents/skills/afe-screenshots/scripts/web.ts [--list] [scene...] [--variants dark-mobile,light-desktop]
 //        [--out <dir>] [--readme] [--config <file>]

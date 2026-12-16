@@ -1,3 +1,4 @@
+#!/usr/bin/env -S godot --headless --script
 extends SceneTree
 ## Loads and reloads every GDScript of the project outside addons/, so the engine reports
 ## every parse and type error. Run by the verify gate:

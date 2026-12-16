@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Tests of web.ts on a throwaway project with a stub Playwright: no browser, no network.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';

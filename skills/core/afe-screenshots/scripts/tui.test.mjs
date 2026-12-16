@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // Tests of tui.sh with a fake tmux, a fake renderer and a fake ffmpeg (no terminal, no Pillow needed), and of
 // render-ansi.py itself when Pillow is installed.
 import assert from 'node:assert/strict';
