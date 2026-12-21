@@ -85,5 +85,6 @@ An unknown key is refused. Use the project's own wrapper if it has one.
 
 - Commit, push, tag or open a PR unprompted.
 - `--no-verify`, `--amend`, `reset --hard`, force-push or rebase on shared branches without being asked.
+- Commit another repository (a sibling project) with a tool that commits "the session's changes": such a tool follows the directory the session started in, not one a script changed to. Run `git -C <dir> ...`, show that line, and check `git -C <dir> log -1` after.
 - Stage secrets: check `.env`, tokens, key files and large binaries are not in `git status` before committing.
 - Include another agent's or the user's unrelated edits silently.
