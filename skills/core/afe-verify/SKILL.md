@@ -57,6 +57,12 @@ With specs and test codes (`afe-spec`), `afe-test-ledger` remembers what passed:
 
 **Rung 3 is not optional before a push or a PR.** CI runs the whole gate, so the full gate must have passed on the final tree (a project's gate often caches passes per step: use that). "I ran the related tests" is not a reason to skip it. If you really cannot run it, say so before pushing, not after CI is red.
 
+## Running it
+
+- Run the gate in the background with its output in a log file, and watch for `^(FAIL|STOP|GATE)`; do not pipe it to `tail` and then wait: the gate prints each step as it ends, with the first failures at once, and `| tail` hides them until the end.
+- A failing e2e step can cost its whole retry budget (tries times the test timeout). If `CI` is set in your shell (agent shells often set it), a runner config keyed on `CI` turns on retries and long timeouts on your machine: key it on the CI provider's own variable, or set `env: { CI: '' }` on the local steps. Give browser tests an action timeout so a click that cannot happen (a dialog in the way) fails in seconds, not after the whole test timeout.
+- `--changed` selects the tests that reach a changed file, directly or through an import: after a change to a shared file it is most of the suite. Say so before starting it.
+
 ## 4. On FAIL
 
 - Read the first failure, not the last: later errors are often cascades. The gate prints it with its log path.

@@ -273,6 +273,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 			job.secs = Math.round((Date.now() - t0) / 1000);
 			job.result = job.stopped ? 'STOP' : out.code === 0 ? 'PASS' : 'FAIL';
 			console.log(`${job.result} ${job.step.name} (${job.secs}s)`);
+			// The first failures at once, not only at the end: a long run shows what broke while the other steps still run.
+			if (job.result === 'FAIL') for (const line of excerpt(job.log).slice(0, 6)) console.log(`  ${line.trim().slice(0, 200)}`);
 			if (job.result === 'FAIL') {
 				if (job.step.first && parallel) noMoreStarts = true; // the others read its output
 				if (failFast || config.failFast) {
@@ -314,6 +316,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 			console.log(`retry ${job.step.name} alone: ${command.join(' ')}`);
 			const out = await execute(command, { ...process.env, ...job.step.env }, root, join(logs, `${job.step.name}.retry.log`), job.step.timeout ?? config.stepTimeout, grace);
 			if (out.code === 0) job.result = 'FLAKE';
+			console.log(`retry ${job.step.name}: ${out.code === 0 ? 'passed alone (a load flake)' : 'failed again'}`);
 		}
 	}
 
