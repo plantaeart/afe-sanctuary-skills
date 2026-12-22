@@ -222,6 +222,14 @@ describe('a test kind without a style', () => {
 		assert.deepEqual(check(root), []);
 	});
 
+	it('is read as name style for GDScript, whose tests have no title', () => {
+		const kinds = { UNIT: { description: 'unit', roots: ['test'], suffix: '.gd' } };
+		const root = project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } }, test: '' });
+		put(root, 'test/test_add.gd', 'extends GutTest\n\n\nfunc test_t_unit_001_adds() -> void:\n\tassert_eq(1 + 2, 3)\n');
+		writeIndex(root);
+		assert.deepEqual(rules(root), []);
+	});
+
 	it('refuses an unknown style', () => {
 		const kinds = { UNIT: { description: 'unit', roots: ['src'], suffix: '.test.ts', style: 'regex' } };
 		assert.throws(() => project({ template: { ...TEMPLATE, testCode: { ...TEMPLATE.testCode, kinds } } }), /style\?: title\|name/);

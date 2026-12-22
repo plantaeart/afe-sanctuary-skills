@@ -308,7 +308,7 @@ export function loadTemplate(root: string): Template {
 					kind.roots.length > 0
 				);
 			}),
-		`testCode.kinds: { KIND: { roots: [folders], suffix, excludeSuffix?, style?: ${STYLES.join('|')} (default title) } } with uppercase KIND ids`
+		`testCode.kinds: { KIND: { roots: [folders], suffix, excludeSuffix?, style?: ${STYLES.join('|')} (default title, name for .gd) } } with uppercase KIND ids`
 	);
 	const levels = record(t.risk).levels;
 	need(
@@ -439,7 +439,8 @@ export function loadTemplate(root: string): Template {
 	);
 	if (problems.length) throw new Error(`${TEMPLATE_FILE} is invalid:\n  ${problems.join('\n  ')}`);
 	const template = parsed as Template; // validated above
-	for (const kind of Object.values(template.testCode.kinds)) kind.style ??= 'title';
+	// A GDScript test has a function name and no title.
+	for (const kind of Object.values(template.testCode.kinds)) kind.style ??= kind.suffix.endsWith('.gd') ? 'name' : 'title';
 	return template;
 }
 

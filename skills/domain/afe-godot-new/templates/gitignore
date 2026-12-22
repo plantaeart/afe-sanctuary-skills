@@ -1,2 +1,4 @@
 # Godot 4 rebuilds this cache on import (the editor, or `godot --headless --import`).
 .godot/
+# Screenshots and reports of the playtests
+test-results/

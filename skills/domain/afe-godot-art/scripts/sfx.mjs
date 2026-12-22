@@ -6,11 +6,13 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const PRESETS = ['pickupCoin', 'laserShoot', 'explosion', 'powerUp', 'hitHurt', 'jump', 'blipSelect', 'synth', 'tone', 'click', 'random'];
-// jsfxr comes from the current folder's node_modules (`npm install jsfxr`), or from the file JSFXR_MJS names.
-const lib = process.env.JSFXR_MJS ?? resolve('node_modules/jsfxr/sfxr.mjs');
+// jsfxr comes from the file JSFXR_MJS names, the current folder's node_modules (`npm install jsfxr`), or
+// `.cache/jsfxr` of the folder that holds `.agents/`.
+const here = dirname(fileURLToPath(import.meta.url));
+const lib = process.env.JSFXR_MJS ?? [resolve('node_modules/jsfxr/sfxr.mjs'), resolve(here, '../../../../.cache/jsfxr/node_modules/jsfxr/sfxr.mjs')].find(existsSync) ?? resolve('node_modules/jsfxr/sfxr.mjs');
 
 function die(message) {
 	console.error(`sfx: ${message}`);
