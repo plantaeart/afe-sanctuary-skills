@@ -3,7 +3,7 @@
 // built-in rules, so these tests also prove it works with a project's own types, test kinds and styles.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -328,10 +328,12 @@ describe('kinds that share a suffix', () => {
 describe('template', () => {
 	it('ships a default that the checker accepts, and a Godot one in its own skill', () => {
 		const here = dirname(new URL(import.meta.url).pathname);
-		for (const file of [
-			join(here, '../templates/spec-template.yaml'),
-			join(here, '../../../domain/afe-godot-spec/templates/spec-template.json')
-		]) {
+		// The Godot template is a sibling skill: in this repo under skills/domain, installed in a project beside this skill.
+		const godot = [
+			join(here, '../../../domain/afe-godot-spec/templates/spec-template.json'),
+			join(here, '../../afe-godot-spec/templates/spec-template.json')
+		].find((f) => existsSync(f));
+		for (const file of [join(here, '../templates/spec-template.yaml'), ...(godot ? [godot] : [])]) {
 			const root = mkdtempSync(join(tmpdir(), 'afe-spec-'));
 			dirs.push(root);
 			put(root, `specs/spec-template.${file.split('.').pop()}`, readFileSync(file, 'utf8'));
