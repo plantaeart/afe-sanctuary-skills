@@ -31,6 +31,8 @@ interface Job {
 	began?: number;
 	secs?: number;
 	fingerprint?: string;
+	/** Why its failed tests were not rerun alone: shown on its last line, so the reason is not lost in the output above. */
+	noRetry?: string;
 	/** Interrupted by the gate (fail-fast, a signal): no verdict. */
 	stopped?: boolean;
 }
@@ -308,7 +310,8 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 			if (retry.parser) {
 				const found = parseFailures(retry.parser, readFileSync(job.log, 'utf8'));
 				if (!found.found || found.found !== found.expected) {
-					console.log(`retry ${job.step.name}: not attempted (the log names ${found.found} failure(s), its summary counts ${found.expected})`);
+					job.noRetry = `the log names ${found.found} failure(s), its summary counts ${found.expected}`;
+					console.log(`retry ${job.step.name}: not attempted (${job.noRetry})`);
 					continue;
 				}
 				command = retryArgv(retry.parser, retry.command, found);
@@ -349,12 +352,15 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 	}
 
 	console.log();
-	for (const j of jobs) console.log(resultOf(j) === 'SKIP' ? `SKIP ${j.step.name}` : resultOf(j) === 'NOT-RUN' ? `NOT-RUN ${j.step.name}` : `${resultOf(j)} ${j.step.name} (${j.secs ?? 0}s)`);
+	for (const j of jobs) console.log(resultOf(j) === 'SKIP' ? `SKIP ${j.step.name}` : resultOf(j) === 'NOT-RUN' ? `NOT-RUN ${j.step.name}` : `${resultOf(j)} ${j.step.name} (${j.secs ?? 0}s)${j.noRetry ? ` - not rerun alone: ${j.noRetry}` : ''}`);
+	const named = (r: Result) => jobs.filter((j) => j.result === r).map((j) => j.step.name).join(', ');
+	const flaked = named('FLAKE') ? `flaked, passed alone: ${named('FLAKE')}` : '';
 	const failed = jobs.find((j) => j.result === 'FAIL');
 	if (interrupted) return 130;
 	if (failed) {
 		console.log(`\nFirst failure: ${failed.step.name} (full log: ${failed.log})`);
 		for (const line of excerpt(failed.log)) console.log(line);
+		console.log(`\nGATE FAIL (failed: ${named('FAIL')}${flaked && `; ${flaked}`})`);
 		return 1;
 	}
 	if (changed) {
@@ -365,7 +371,7 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv = process.env)
 		mkdirSync(cacheDir, { recursive: true });
 		writeFileSync(join(cacheDir, '_gate-pass'), `${treeBefore}\n`);
 	}
-	console.log('GATE PASS');
+	console.log(flaked ? `GATE PASS (${flaked})` : 'GATE PASS');
 	return 0;
 }
 

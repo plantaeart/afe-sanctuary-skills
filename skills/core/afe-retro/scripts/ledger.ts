@@ -33,8 +33,11 @@ const COLUMNS = [
 	'test_runs',
 	'subagents',
 	'interjections',
-	'rework'
+	'rework',
+	'calls'
 ] as const;
+/** Totals that grow with the length of a session: compared per 100 tool calls, or a long session always reads as worse. */
+const TOTALS = ['out_kchars', 'dup_reads', 'edit_scripts', 'edit_errors', 'waits', 'wait_noise', 'test_runs', 'interjections', 'rework'];
 type Row = Record<(typeof COLUMNS)[number], string | number | null>;
 type Action = {
 	id: string;
@@ -193,18 +196,20 @@ if (command === 'add') {
 	const applied = readActions().filter((a) => a.status === 'applied');
 	if (!applied.length) console.log('no applied action to verify');
 	for (const a of applied) {
+		const perCalls = TOTALS.includes(a.metric);
+		// A row with no `calls` (written before the column) cannot be compared on a total.
+		const value = (r: Row) => (perCalls ? (100 * num(r[a.metric as keyof Row])) / num(r.calls) : num(r[a.metric as keyof Row]));
 		const at = rows.findIndex((r) => r.session === a.session);
 		const before = rows
 			.slice(Math.max(0, at - 2), at + 1)
-			// `act add` checked that the metric is a ledger column.
-			.map((r) => num(r[a.metric as keyof Row]))
+			.map(value)
 			.filter(Number.isFinite);
 		const after = rows
 			.slice(at + 1)
-			.map((r) => num(r[a.metric as keyof Row]))
+			.map(value)
 			.filter(Number.isFinite);
-		if (!after.length) {
-			console.log(`${a.id} ${a.title}: no session after it yet`);
+		if (!after.length || !before.length) {
+			console.log(`${a.id} ${a.title}: ${rows.length > at + 1 ? 'no comparable session (a row lacks `calls`)' : 'no session after it yet'}`);
 			continue;
 		}
 		const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
@@ -212,7 +217,7 @@ if (command === 'add') {
 		const f = mean(after);
 		const better = a.want === 'down' ? f < b : f > b;
 		console.log(
-			`${a.id} ${a.title}: ${a.metric} ${b.toFixed(1)} -> ${f.toFixed(1)} over ${after.length} session(s): ${better ? 'MOVED' : 'DID NOT MOVE'}`
+			`${a.id} ${a.title}: ${a.metric}${perCalls ? ' per 100 calls' : ''} ${b.toFixed(1)} -> ${f.toFixed(1)} over ${after.length} session(s): ${better ? 'MOVED' : 'DID NOT MOVE'}`
 		);
 	}
 } else if (command === 'report') {

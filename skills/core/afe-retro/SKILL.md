@@ -21,10 +21,14 @@ node scripts/subst.ts [--dry] plan.json     # guarded multi-file substitution: w
 
 `scripts/metrics.py` measures a session when the agent's Python eval tool exposes the session history API as `archive` (oh-my-pi does): `%load` it, then `row = await retro_metrics(rework=<n>)`. With another agent, read the numbers from its own transcript or log and fill the same row by hand (columns below); the method does not change.
 
+## Several repositories
+
+A fix goes where the file is owned: an installed skill is changed in its source repository, on one branch and one pull request for the whole retro, never in the installed copy; then the project updates its copy. The report names, for each fix, the repository and the pull request.
+
 ## Steps
 
 1. **Check last time first.** `verify` prints, for each applied action, whether its metric moved over the sessions since. Say it in one line each; a fix that did not move its metric is reopened (`act set A-NNN proposed`) or dropped with a reason. `actions` lists what is still open.
-2. **Measure this session.** Get the report and the ledger row (`rework` = how many times you redid a design or decision, your own judgment, the one number a script cannot see).
+2. **Measure this session.** Get the report and the ledger row (`rework` = how many times you redid a design or decision, your own judgment, the one number a script cannot see). A second retro in one long session measures only its own part: `retro_metrics(since="<time of the last retro>")`.
 3. **Zoom where the numbers point.** A gate run far longer than usual is usually a retry-timeout loop: check `env | grep ^CI=` and the runner config's retries before blaming the tests. An action that did not move its metric in two retros is not asked for a third time as prose: rebuild it as a script or check, or reject it with the reason. Read the transcript around the longest gaps and the biggest outputs. Do not guess: every finding names its evidence (a number or a call).
 4. **Classify each finding**, because the fix differs:
    - **Guidance not followed**: a skill or the rules file already says it. Prose will not fix it: make it executable (a script, a check, a recipe) or move the rule to where it is read at the moment of the mistake.
@@ -48,7 +52,7 @@ node scripts/subst.ts [--dry] plan.json     # guarded multi-file substitution: w
 | `interjections` | user messages | requirements found late: ask the whole frontier once, before building |
 | `rework` | designs or decisions redone | a fast repro harness first; ask for the user's invariants before coding |
 
-The ledger columns are `session, date, title, wall_min, idle_pct, out_kchars, bash_read_pct, dup_reads, edit_scripts, edit_errors, waits, wait_noise, test_runs, subagents, interjections, rework`. Lower is better for every one but `subagents`.
+The ledger columns are `session, date, title, wall_min, idle_pct, out_kchars, bash_read_pct, dup_reads, edit_scripts, edit_errors, waits, wait_noise, test_runs, subagents, interjections, rework, calls`. Lower is better for every one but `subagents` and `calls` (the session's size: `verify` compares totals per 100 calls, so a long session is not read as a worse one). `wall_min` and `idle_pct` leave out gaps that hold a user message.
 
 ## Habits that usually pay (baseline to beat)
 

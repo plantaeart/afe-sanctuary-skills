@@ -23,7 +23,7 @@ const unique = (items: string[]) => [...new Set(items)].sort();
 
 function vitest(lines: string[]): Failures {
 	const files = unique(
-		lines.flatMap((l) => /^ FAIL +(?:\|[^|]*\| )?([^ >]+\.[a-z]+)(?: >.*)?$/.exec(l)?.[1] ?? [])
+		lines.flatMap((l) => /^ FAIL +(?:\|[^|]*\| )?([^ >:]+\.[a-z]+)(?::\d+)*(?: >.*)?$/.exec(l)?.[1] ?? [])
 	);
 	const counted = lines.flatMap((l) => /^ *Test Files +(\d+) failed/.exec(l)?.[1] ?? []);
 	return { files, titles: [], expected: Number(counted[0] ?? 0), found: files.length };

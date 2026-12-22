@@ -21,7 +21,7 @@ const page = () => ({
 	screenshot: async ({ path }) => { writeFileSync(path, 'png'); log('shot', path); },
 	locator: () => ({ innerText: async () => 'visible page text' })
 });
-export const chromium = { launch: async () => ({
+export const chromium = { launch: async (o) => (log('launch', JSON.stringify(o ?? null)), {
 	newContext: async (o) => { log('context', o.viewport.width + 'x' + o.viewport.height, o.colorScheme); return { newPage: async () => page(), close: async () => {} }; },
 	close: async () => log('browser closed')
 }) };
@@ -133,6 +133,13 @@ test('--readme writes one flat dark desktop picture per shot and keeps what is a
 	assert.ok(existsSync(join(p.out, 'y.png')));
 	assert.ok(existsSync(join(p.out, 'keep.txt')));
 	assert.equal(r.log.split('\n').filter((l) => l.startsWith('context ')).length, 2);
+	done(p);
+});
+
+test('the project can set how the browser starts (software WebGL, another Chromium)', () => {
+	const p = project();
+	writeFileSync(join(p.dir, '.agents/screenshots/config.ts'), CONFIG.replace('settleMs: 0,', "settleMs: 0, launch: { args: ['--use-angle=swiftshader'] },"));
+	assert.match(run(p, '--readme').log, /launch \{"args":\["--use-angle=swiftshader"\]\}/);
 	done(p);
 });
 

@@ -294,6 +294,7 @@ describe('rerun alone', () => {
 		const r = gate(root);
 		assert.equal(r.code, 0);
 		assert.match(r.out, /FLAKE unit/);
+		assert.equal(r.out.trimEnd().split('\n').at(-1), 'GATE PASS (flaked, passed alone: unit)');
 		assert.deepEqual(JSON.parse(readFileSync(join(root, 'retry-args.json'), 'utf8')), ['src/a.spec.ts', 'src/b.spec.ts']);
 		assert.match(gate(root).out, /FLAKE unit|PASS unit/, 'a flake is never cached');
 	});
@@ -306,6 +307,8 @@ describe('rerun alone', () => {
 		const r = gate(root);
 		assert.equal(r.code, 1);
 		assert.equal(existsSync(join(root, 'retry-args.json')), false);
+		assert.match(r.out, /FAIL unit \(\d+s\) - not rerun alone: the log names 1 failure\(s\), its summary counts 2/);
+		assert.equal(r.out.trimEnd().split('\n').at(-1), 'GATE FAIL (failed: unit)');
 	});
 
 	it('a retry without a parser is the command as it is, and a retry that fails keeps the step failed', () => {
