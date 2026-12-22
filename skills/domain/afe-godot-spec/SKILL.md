@@ -122,6 +122,7 @@ All three share one gate: **the spec changes first, the user accepts it, only th
 4. **STOP.** Show the spec, planned tests included, to the user (full rules and acceptance, not a summary) and wait for explicit acceptance. An approved plan is not the spec's approval. If the user asks to refine, change it, show it again, stop again.
 5. `status <code> approved`. Tests (`afe-godot-testing`): write each planned test with its code, run it red for the expected reason, implement, run it green.
 6. `status <code> implemented`, `index`, then the gate (`afe-godot-verify`).
+7. Hand-over. After a change a player can see, first **open the pictures** the gate's `look` step printed (or `shot.sh <game> [scene] --overview`, skill `afe-godot-testing`) with your file tool, list what looks wrong against what was asked, fix it and look again. The hand-over names the pictures you opened. "The look was not checked" is allowed only when the tool found no display (exit 3, or SKIP in the gate).
 
 ## Check errors
 

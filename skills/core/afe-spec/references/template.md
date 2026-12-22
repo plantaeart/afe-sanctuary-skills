@@ -10,7 +10,7 @@ Top level: `specCode`, `types`, `statuses`, `testCode`, `runners`, `risk`, `sect
 | --- | --- |
 | `roots`, `suffix` | where tests live: files under a root whose name ends with `suffix` |
 | `excludeSuffix` | files ending like this are not this kind's (a narrower kind's files, e.g. `.spec.ts` minus `.cmp.spec.ts`) |
-| `style` | `title` (default): the code opens a quoted title; `name`: the code is in a function name |
+| `style` | `title` (default): the code opens a quoted title; `name` (default for `.gd` files): the code is in a function name |
 | `runSuffix` | only files ending like this are run. Other files of the kind (shared helpers) define tests, and those run by code inside the files that import the helper; a helper test no running file imports is named in the plan notes |
 | `runner` | the key of `runners` that runs this kind's files |
 

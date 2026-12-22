@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Deterministic gate of a Godot game: import, scripts, art, lint, unit, scene, e2e. Prints PASS or FAIL per step, stops at
-# the first failure and shows its first lines. Exit 1 on a failure, 2 on a usage error.
+# Deterministic gate of a Godot game: import, scripts, art, lint, unit, scene, e2e, look. Prints PASS or FAIL per step (look:
+# SKIP where there is no display to draw in), stops at the first failure and shows its first lines. Exit 1 on a failure, 2 on
+# a usage error.
 # Usage: verify.sh [game] [--no-e2e] [--only step[,step...]] [--grep CODE]   (game: the folder of project.godot, default .)
-#   --no-e2e   skip the e2e step (the loop between edits)
-#   --only     run only these steps: import, scripts, art, lint, unit, scene, e2e
+#   --no-e2e   skip the e2e and look steps (the loop between edits)
+#   --only     run only these steps: import, scripts, art, lint, unit, scene, e2e, look
 #   --grep     run only the tests whose name contains CODE (unit, scene and e2e), as --grep T-GOD-UNIT-004
 # GODOT overrides the godot binary. Needs uvx for the lint step (gdtoolkit) and GUT in the game's addons/gut.
 set -uo pipefail
@@ -42,16 +43,27 @@ step_scripts() {
 	"${limit[@]}" "$godot" --headless --path "$game" --script "$here/check_scripts.gd"
 }
 
-# Every sprite spec in assets/source/ still renders to the sheets in assets/sprites/ (sprite.py --check, from the
-# afe-godot-art skill installed next to this one; without it the step has nothing to check).
+# Every spec in assets/source/ still renders to what is committed (the scripts of the afe-godot-art skill installed
+# next to this one; without it the step has nothing to check): sprite sheets, tileset atlases, 3D models; then every
+# assets/models/*.glb imports with a mesh when godot is there.
 step_art() {
-	local spec failed=0 sprite=$here/../../afe-godot-art/scripts/sprite.py
-	if [ ! -f "$sprite" ]; then echo ', afe-godot-art not installed' >"$logs/art.note"; return 0; fi
+	local spec name failed=0 art=$here/../../afe-godot-art/scripts
+	if [ ! -f "$art/sprite.py" ]; then echo ', afe-godot-art not installed' >"$logs/art.note"; return 0; fi
 	for spec in "$game"/assets/source/*.json; do
-		{ [ -f "$spec" ] && grep -q '"animations"' "$spec"; } || continue
-		python3 "$sprite" "$spec" "$game/assets/sprites" --check || failed=1
+		[ -f "$spec" ] || continue
+		name=${spec##*/}
+		case "$name" in
+		*.model.json) node "$art/model.mjs" "$spec" "$game/assets/models/${name%.model.json}.glb" --check || failed=1 ;;
+		*.tileset.json) python3 "$art/tileset.py" "$spec" "$game" --check || failed=1 ;;
+		*) grep -q '"animations"' "$spec" && { python3 "$art/sprite.py" "$spec" "$game/assets/sprites" --check || failed=1; } ;;
+		esac
 	done
-	return $failed
+	[ "$failed" = 0 ] || return 1
+	if [ -n "$(find "$game/assets/models" -maxdepth 1 -name "*.glb" -print -quit 2>/dev/null)" ] && command -v "$godot" >/dev/null 2>&1; then
+		"${limit[@]}" "$godot" --headless --path "$game" --script "$art/check_models.gd" || return 1
+		grep -q -E 'SCRIPT ERROR|^ERROR: art:' "$logs/art.log" && return 1
+	fi
+	return 0
 }
 
 step_lint() {
@@ -87,11 +99,22 @@ step_e2e() {
 	! grep -q -E "$godot_errors" "$logs/e2e.log"
 }
 
-steps=(import scripts art lint unit scene e2e)
+# The pictures of the main scene (shot.sh of the afe-godot-testing skill installed next to this one): the player's view and
+# the overview. Returns 3 with a note when they cannot be taken here: that is a SKIP.
+step_look() {
+	local shot=$here/../../afe-godot-testing/scripts/shot.sh code
+	if [ ! -f "$shot" ]; then echo ', afe-godot-testing not installed' >"$logs/look.note"; return 3; fi
+	bash "$shot" "$game" --overview --wait 1
+	code=$?
+	[ "$code" = 3 ] && sed -n 's/^FAIL /, /p' "$logs/look.log" >"$logs/look.note"
+	return "$code"
+}
+
+steps=(import scripts art lint unit scene e2e look)
 if [ ${#only[@]} -gt 0 ]; then
 	selected=()
 	for step in "${only[@]}"; do
-		type "step_$step" >/dev/null 2>&1 || { echo "FAIL: unknown step $step (import, scripts, art, lint, unit, scene, e2e)" >&2; exit 2; }
+		type "step_$step" >/dev/null 2>&1 || { echo "FAIL: unknown step $step (import, scripts, art, lint, unit, scene, e2e, look)" >&2; exit 2; }
 		selected+=("$step")
 	done
 	steps=("${selected[@]}")
@@ -102,8 +125,16 @@ fi
 began=$SECONDS
 for step in "${steps[@]}"; do
 	start=$SECONDS
-	if "step_$step" >"$logs/$step.log" 2>&1; then
+	"step_$step" >"$logs/$step.log" 2>&1
+	code=$?
+	if [ "$code" = 0 ]; then
 		echo "PASS $step ($((SECONDS - start))s$(cat "$logs/$step.note" 2>/dev/null))"
+		if [ "$step" = look ]; then
+			grep -E '^(SHOT|NOTE)' "$logs/look.log"
+			echo "Open each picture and fix what looks wrong: this step only proves they were drawn."
+		fi
+	elif [ "$step" = look ] && [ "$code" = 3 ]; then
+		echo "SKIP look ($((SECONDS - start))s$(cat "$logs/look.note"))"
 	else
 		echo "FAIL $step ($((SECONDS - start))s)"
 		sed 's/\x1b\[[0-9;]*m//g' "$logs/$step.log" |

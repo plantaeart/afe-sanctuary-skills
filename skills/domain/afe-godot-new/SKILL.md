@@ -21,7 +21,7 @@ Ask through the harness's question tool, the whole frontier per round, recommend
 - Renderer: Compatibility (OpenGL; recommended for 2D pixel art, web export and low-end devices), Forward+ (desktop 3D, most features) or Mobile. Changeable later but scenes may need adjusting.
 - Audio: music and effects, or none for the first playable.
 
-Facts are yours to find (what the art tools, the Godot AI plugin and GUT can do); decisions are the user's.
+Facts are yours to find (what the art tools and GUT can do); decisions are the user's.
 
 ## 2. Write the design brief
 
@@ -48,7 +48,7 @@ It writes:
 | `AGENTS.md`, `CHANGELOG.md`       | the rules of the game, an empty Unreleased list                                                     |
 | `.gitignore`, `.git`              | `.godot/` ignored; a repository on `main`, no commit                                                |
 
-The last lines it prints are the absolute path of the game's `project.godot` and the next steps. **Give the user that path and stop until they have imported the game**: Godot's Project Manager, Import, pick the `project.godot`, Import & Edit. Optional: the Godot AI editor plugin (see `afe-godot-art`) adds an MCP dock; its install and Configure step are the user's, in the editor.
+The last lines it prints are the absolute path of the game's `project.godot` and the next steps. **Give the user that path and stop until they have imported the game**: Godot's Project Manager, Import, pick the `project.godot`, Import & Edit.
 
 ## 4. First specs, then STOP
 
