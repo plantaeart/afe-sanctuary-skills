@@ -59,6 +59,7 @@ Mock what you do not control: external APIs, the clock, randomness, the network,
 - **Never touch the real home or the real data**: temp dirs per test (`mkdtemp`), an explicit `HOME`/data-dir override for any subprocess, cleanup in `afterEach`, a global sweep for crashed runs. Pass `home` or the data dir as a parameter instead of reading it ambiently.
 - **Fix the clock and randomness**; no test depends on the day, the machine, locale or the order of other tests.
 - **Own your data.** A test makes the records it needs with unique names; shared servers keep what earlier tests made. One failed test can leave data that breaks later ones: read the first failure.
+- **Never depend on one fixed port.** Another project or a second run may hold it: let the test server take the next free port, or give the project its own. Check that the test server does not inherit a strict-port setting from the dev server, and that a port flag really takes effect. Never stop a process you did not start to free a port.
 - Use the project's enums and constants, not raw strings, unless the test is deliberately off-type (persisted old data): then cast and comment why.
 - Typecheck and lint are part of the test: most runners do not typecheck, so a signature mismatch passes at runtime and breaks the build.
 
