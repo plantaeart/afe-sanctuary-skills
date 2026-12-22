@@ -4,6 +4,7 @@
 #   %load "<path to this file>"
 #   row = await retro_metrics()            # the newest session of the current project
 #   row = await retro_metrics("01a23ce0")  # any id prefix
+#   row = await retro_metrics(since="2026-01-31T18:00:00Z")  # one part of a long session (since the last retro)
 # It reads the transcript only through `archive` (never the .jsonl), prints a fixed report and ends with one
 # `LEDGER_ROW {...}` line that `node ledger.ts add` takes. Everything it measures is a cost the next session can cut.
 import collections
@@ -57,11 +58,12 @@ def _read_targets(call):
     return []
 
 
-async def retro_metrics(session=None, project=None, rework=None, quiet=False):
+async def retro_metrics(session=None, project=None, rework=None, quiet=False, since=None, until=None):
     """Print the retrospective report of one session and return its ledger row (a dict).
 
     `rework`: a number you judge yourself (how many times a decision or design was redone); it is the one field a
-    script cannot see. Leave None when unknown.
+    script cannot see. Leave None when unknown. `since` / `until` (ISO times): measure only that part of the session;
+    its row is named after the start, so it does not replace the row of the whole session.
     """
     # `archive` is the eval kernel's history API: a global of the kernel this file is %load-ed into.
     archive = globals()["archive"]
@@ -72,12 +74,12 @@ async def retro_metrics(session=None, project=None, rework=None, quiet=False):
     if info is None:
         raise RuntimeError(f"session {session} not in the newest 20")
     sid = info["id"]
-    calls = await archive.calls(project=project, since=info["created"], limit=10000, silent=True)
+    calls = await archive.calls(project=project, since=since or info["created"], until=until, limit=10000, silent=True)
     calls = [c for c in calls if sid[:13] in str(c["session"])]
     calls.sort(key=lambda c: c["at"])
     if not calls:
         raise RuntimeError("the session has no tool calls in the archive")
-    users = await archive.messages(sid, kinds=["user"], limit=500, silent=True)
+    users = await archive.messages(sid, kinds=["user"], since=since, until=until, limit=500, silent=True)
     user_rows = [u for u in users if isinstance(u, dict)] if isinstance(users, list) else []
 
     # Time: where the wall clock went.
@@ -86,6 +88,11 @@ async def retro_metrics(session=None, project=None, rework=None, quiet=False):
         for a, b in zip(calls, calls[1:])
     ]
     wall = (_time(calls[-1]) - _time(calls[0])).total_seconds()
+    # A gap that holds a user message is the user's time (reading, a night), not a cost of the way we work.
+    asked = [_time(u) for u in user_rows]
+    away = sum(g for g, a, b in gaps if any(_time(a) < u <= _time(b) for u in asked))
+    gaps = [(g, a, b) for g, a, b in gaps if not any(_time(a) < u <= _time(b) for u in asked)]
+    work = wall - away
     idle = sum(g for g, _, _ in gaps if g > _WAIT_GAP_S)
     long_gaps = [x for x in gaps if x[0] > _LONG_GAP_S]
 
@@ -118,11 +125,11 @@ async def retro_metrics(session=None, project=None, rework=None, quiet=False):
     subagents = sum(1 for c in calls if c["tool"] == "task")
 
     row = {
-        "session": sid[:13],
-        "date": info["created"][:10],
+        "session": sid[:13] + (f"@{calls[0]['at'][5:16]}" if since else ""),
+        "date": calls[0]["at"][:10],
         "title": (info["title"] or "")[:60],
-        "wall_min": round(wall / 60),
-        "idle_pct": round(100 * idle / wall) if wall else 0,
+        "wall_min": round(work / 60),
+        "idle_pct": round(100 * idle / work) if work else 0,
         "out_kchars": round(out_chars / 1000),
         "bash_read_pct": round(100 * kinds["read-by-bash"][1] / out_chars) if out_chars else 0,
         "dup_reads": dup_reads,
@@ -134,10 +141,11 @@ async def retro_metrics(session=None, project=None, rework=None, quiet=False):
         "subagents": subagents,
         "interjections": len(user_rows),
         "rework": rework,
+        "calls": len(calls),
     }
     if not quiet:
         print(f"# Session {sid[:13]}  {info['title']}")
-        print(f"wall {row['wall_min']} min, idle {row['idle_pct']}% (gaps over {_WAIT_GAP_S}s), {len(calls)} calls, "
+        print(f"working {row['wall_min']} min (plus {round(away / 60)} min in gaps that hold a user message), idle {row['idle_pct']}% (gaps over {_WAIT_GAP_S}s), {len(calls)} calls, "
               f"{row['out_kchars']}K chars of tool output (about {round(out_chars / 4000)}K tokens)\n")
         print("## Tools (calls, errors, output chars)")
         for name, (n, e, ch) in sorted(by_tool.items(), key=lambda kv: -kv[1][2]):

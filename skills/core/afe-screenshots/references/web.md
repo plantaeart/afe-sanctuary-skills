@@ -36,7 +36,8 @@ export default {
 	async ready(page) {
 		await page.getByRole('heading', { name: 'Home' }).waitFor({ timeout: 20_000 });
 	}
-	// Optional: scenes (default '.agents/screenshots/scenes'), out (default <tmp>/screenshots), themes, sizes, settleMs.
+	// Optional: scenes (default '.agents/screenshots/scenes'), out (default <tmp>/screenshots), themes, sizes, settleMs,
+	// launch (Playwright launch options). A 3D view needs WebGL: launch: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }.
 };
 ```
 

@@ -90,6 +90,20 @@ describe('pytest', () => {
 	});
 });
 
+describe('vitest file names that carry a line', () => {
+	it('reads the file without its line, so the retry is attempted', () => {
+		const log = [
+			' FAIL  |client (chromium)| src/lib/b.svelte.spec.ts:353 > a suite > renders',
+			' FAIL  |client (chromium)| src/lib/b.svelte.spec.ts:361:2 > a suite > copies',
+			' FAIL  src/lib/a.spec.ts:12',
+			' Test Files  2 failed | 501 passed (503)'
+		].join('\n');
+		const f = parseFailures('vitest', log);
+		assert.deepEqual(f.files, ['src/lib/a.spec.ts', 'src/lib/b.svelte.spec.ts']);
+		assert.equal(f.found, f.expected);
+	});
+});
+
 describe('a retry that would not cover every failure', () => {
 	it('is reported by the count, so the gate never calls a half-rerun a pass', () => {
 		const f = parseFailures('vitest', ' FAIL  src/a.spec.ts > x\n Test Files  2 failed | 1 passed (3)\n');

@@ -27,6 +27,8 @@ export type Config = {
 	out?: string;
 	themes?: string[];
 	sizes?: Record<string, [number, number]>;
+	/** Playwright launch options: `args` for software WebGL (a 3D view, a canvas), `executablePath` for another Chromium. */
+	launch?: { args?: string[]; executablePath?: string };
 	/** Pause before each picture so popovers and animations finish drawing. Default 400. */
 	settleMs?: number;
 };
@@ -70,7 +72,7 @@ async function loadScenes(dir: string): Promise<Scene[]> {
 }
 
 // require, not import: Playwright is CommonJS, and its named exports are only visible through require.
-function loadPlaywright(): { chromium: { launch: () => Promise<BrowserLike> } } {
+function loadPlaywright(): { chromium: { launch: (options?: Config['launch']) => Promise<BrowserLike> } } {
 	const need = createRequire(join(root, 'package.json'));
 	for (const pkg of ['@playwright/test', 'playwright']) {
 		try {
@@ -109,7 +111,7 @@ async function main() {
 	mkdirSync(out, { recursive: true });
 
 	const { chromium } = loadPlaywright();
-	const browser = await chromium.launch();
+	const browser = await chromium.launch(config.launch);
 	let app: App | undefined;
 	const files: string[] = [];
 	let failures = 0;
