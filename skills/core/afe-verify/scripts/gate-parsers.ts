@@ -23,7 +23,7 @@ const unique = (items: string[]) => [...new Set(items)].sort();
 
 function vitest(lines: string[]): Failures {
 	const files = unique(
-		lines.flatMap((l) => /^ FAIL +(?:\|[^|]*\| )?([^ >:]+\.[a-z]+)(?::\d+)*(?: >.*)?$/.exec(l)?.[1] ?? [])
+		lines.flatMap((l) => /^ FAIL +(?:\|[^|]*\| )?([^ >:]+\.[a-z]+)(?::\d+)*(?: [>[].*)?$/.exec(l)?.[1] ?? [])
 	);
 	const counted = lines.flatMap((l) => /^ *Test Files +(\d+) failed/.exec(l)?.[1] ?? []);
 	return { files, titles: [], expected: Number(counted[0] ?? 0), found: files.length };
@@ -55,7 +55,9 @@ const escapeRegex = (s: string) => s.replace(/[\][\\.*^$(){}?+|/]/g, '\\$&');
 
 /** The retry command: the project's `command` plus what to rerun. */
 export function retryArgv(parser: Parser, command: string[], failures: Failures): string[] {
+	// By title alone: a test declared in a file its spec imports is logged under that file, which Playwright does not run.
+	// The log joins a title's groups with `›`, the filter reads them joined with a blank.
 	if (parser === 'playwright')
-		return [...command, ...failures.files, '-g', failures.titles.map(([, t]) => escapeRegex(t)).join('|'), '--retries=0'];
+		return [...command, '-g', failures.titles.map(([, t]) => escapeRegex(t.replaceAll(' › ', ' '))).join('|'), '--retries=0'];
 	return [...command, ...failures.files];
 }

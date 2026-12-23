@@ -51,7 +51,7 @@ A parser reads the failed step's log and also counts the failures the runner's o
 | Parser | Reads | Appends to `command` |
 | --- | --- | --- |
 | `vitest` | ` FAIL  <file> > ...` lines, `Test Files  N failed` | the failed files |
-| `playwright` | `[project] › file:line:col › title` lines, `N failed` and `N flaky` | the failed files, `-g <titles as a regex>`, `--retries=0` |
+| `playwright` | `[project] › file:line:col › title` lines, `N failed` and `N flaky` | `-g <titles as a regex>`, `--retries=0` |
 | `pytest` | `FAILED id` and `ERROR id` lines, the `=== N failed, M errors ===` line | the failed test ids |
 
 Another runner: give `retry.command` alone (it reruns what it decides; `afe-test-ledger todo` prints a filter for the failed tests).
