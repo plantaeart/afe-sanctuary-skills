@@ -67,12 +67,13 @@ describe('playwright', () => {
 		assert.equal(f.expected, 3);
 	});
 
-	it('reruns the files with a title filter that escapes every regex character, and no retries', () => {
+	it('reruns by title alone, every regex character escaped, and no retries', () => {
+		// No file: a test declared in a file its spec imports is logged under that file, which Playwright does not run.
 		const argv = retryArgv('playwright', ['bunx', 'playwright', 'test'], parseFailures('playwright', PLAYWRIGHT));
-		assert.deepEqual(argv.slice(0, 5), ['bunx', 'playwright', 'test', 'tests/e2e/auth.e2e.ts', 'tests/e2e/chat.e2e.ts']);
-		assert.equal(argv[5], '-g');
-		assert.equal(argv[6], 'logs in \\(a\\|b\\)|chat › sends a message');
-		assert.equal(argv[7], '--retries=0');
+		assert.deepEqual(argv.slice(0, 4), ['bunx', 'playwright', 'test', '-g']);
+		// The log joins the groups of a title with `›`, the filter reads them joined with a blank.
+		assert.equal(argv[4], 'logs in \\(a\\|b\\)|chat sends a message');
+		assert.equal(argv[5], '--retries=0');
 	});
 });
 
@@ -100,6 +101,14 @@ describe('vitest file names that carry a line', () => {
 		].join('\n');
 		const f = parseFailures('vitest', log);
 		assert.deepEqual(f.files, ['src/lib/a.spec.ts', 'src/lib/b.svelte.spec.ts']);
+		assert.equal(f.found, f.expected);
+	});
+});
+
+describe('a vitest file that failed as a whole', () => {
+	it('is found, so the retry is attempted', () => {
+		const f = parseFailures('vitest', ' FAIL  |server| bin/helm.spec.ts [ bin/helm.spec.ts ]\n Test Files  1 failed | 2 passed (3)\n');
+		assert.deepEqual(f.files, ['bin/helm.spec.ts']);
 		assert.equal(f.found, f.expected);
 	});
 });
