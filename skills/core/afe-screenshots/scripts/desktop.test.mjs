@@ -154,6 +154,12 @@ shot_click() {
 	await_text "typed first letters kept"
 	snap typed
 }
+shot_wheel() {
+	app_start env WAYLAND_DEBUG=1 foot --font=monospace:size=14 bash -c 'seq 100; sleep 30'
+	scroll 100 100 2
+	scroll 100 100 -3
+	grep -oE 'axis_(value120|discrete)\\(.*' "$S/app.log"
+}
 shot_lost() { app; await_text "never shown"; snap lost; }
 shot_crash() { app_start bash -c 'echo went wrong; exit 3'; snap crash; }
 `);
@@ -169,6 +175,10 @@ shot_crash() { app_start bash -c 'echo went wrong; exit 3'; snap crash; }
 	assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1400, 800], 'twice the size, to read small text');
 	assert.ok(!existsSync(join(p.dir, 'written')), 'the project is read-only');
 	assert.ok(!existsSync(`/tmp/desktop-sandbox-${process.pid}`));
+
+	const wheel = run(p, ['wheel', '--variants', 'dark-wide'], env);
+	const steps = [...wheel.out.matchAll(/axis_\w+\(0, (-?)\d+\)/g)].map((step) => (step[1] ? 'up' : 'down'));
+	assert.deepEqual(steps, ['down', 'down', 'up', 'up', 'up'], `many apps ignore a wheel without its steps:\n${wheel.out}`);
 
 	const lost = run(p, ['lost', '--variants', 'dark-wide'], env);
 	assert.equal(lost.code, 1, lost.out);

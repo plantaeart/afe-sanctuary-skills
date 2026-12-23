@@ -64,7 +64,7 @@ MANAGER_V1 = interface(
     1,
     [(b"create_virtual_pointer", b"?on", [None, ctypes.addressof(POINTER_V1)]), (b"destroy", b"", [])],
 )
-MOTION_ABSOLUTE, BUTTON, AXIS, FRAME, AXIS_SOURCE = 1, 2, 3, 4, 5
+MOTION_ABSOLUTE, BUTTON, FRAME, AXIS_SOURCE, AXIS_DISCRETE = 1, 2, 4, 5, 7
 
 
 class Mouse:
@@ -146,7 +146,8 @@ class Mouse:
             self.go(x, y)
             for _ in range(abs(steps)):
                 self.tell(AXIS_SOURCE, 0)
-                self.tell(AXIS, now(), 0, (15 if steps > 0 else -15) * 256)
+                step = 1 if steps > 0 else -1
+                self.tell(AXIS_DISCRETE, now(), 0, step * 15 * 256, step)  # apps ignore a wheel without its steps
                 self.commit(0.03)
         else:
             raise ValueError(f"unknown command: {command}")
