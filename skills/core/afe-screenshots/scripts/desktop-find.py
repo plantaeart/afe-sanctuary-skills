@@ -26,7 +26,7 @@ def clean(source, target, scale):
     small = picture.resize((max(width // 4, 1), max(height // 4, 1)), Image.Resampling.BOX)
     background = small.filter(ImageFilter.MedianFilter(15)).resize(picture.size, Image.Resampling.NEAREST)
     contrast = ImageChops.difference(picture, background)
-    ink = contrast.point(lambda value: 255 if value > 40 else 0).tobytes()
+    ink = contrast.point([255 if value > 40 else 0 for value in range(256)]).tobytes()
 
     # Joins touching runs of ink into shapes, each with its box.
     parent, box, runs, above = [], [], [], []
@@ -58,7 +58,7 @@ def clean(source, target, scale):
                     box[two] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
         above = row
 
-    page = ImageOps.invert(contrast.point(lambda value: min(255, int(value * 2.2))))
+    page = ImageOps.invert(contrast.point([min(255, int(value * 2.2)) for value in range(256)]))
     draw = ImageDraw.Draw(page)
     largest = 45 * scale  # larger than a letter of a title, smaller than a button
     for run, (y, left, right) in enumerate(runs):
@@ -77,7 +77,8 @@ def main():
     parser.add_argument("--clean", nargs=2, metavar=("IN", "OUT"))
     args = parser.parse_args()
     if args.clean:
-        clean(*args.clean, args.scale)
+        source, target = args.clean
+        clean(source, target, args.scale)
         return 0
 
     lines = {}
