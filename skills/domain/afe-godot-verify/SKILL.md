@@ -22,7 +22,7 @@ bash <this skill>/scripts/verify.sh [game-folder] [--no-e2e] [--only step,step] 
 | `unit`    | GUT on `test/unit`                                                                           | a test fails, or the folder runs nothing                |
 | `scene`   | GUT on `test/scene`                                                                          | same                                                    |
 | `e2e`     | GUT on `test/e2e`, then a smoke run of the main scene (thirty frames, headless)              | a test fails, or the game prints an error at start      |
-| `look`    | `shot.sh --overview` (skill `afe-godot-testing`): the player's view and the overview of the main scene; prints their paths. SKIP, with the reason, without a display | the game raises a script error while drawing, or no picture is written |
+| `look`    | `shot.sh --overview` (skill `afe-godot-testing`): the player's view and the overview of the main scene; prints their paths (`test-results/shots/`). SKIP, with the reason, without a display | the game raises a script error while drawing, or no picture is written |
 
 ## Running it
 
@@ -35,7 +35,7 @@ bash <this skill>/scripts/verify.sh [game-folder] [--no-e2e] [--only step,step] 
 
 ## What it does not cover
 
-- Whether the pictures look right: you open them and judge. Other scenes and states than the start of the main scene: `shot.sh` and sessions with `screenshot` steps (`afe-godot-testing`). Say the look was not checked only when `look` was a SKIP.
+- Whether the pictures look right: you open them and judge. Other scenes and states than the start of the main scene: `shot.sh` and sessions with `screenshot` steps, each with its subject (`--to level-1`, `afe-godot-testing`). Say the look was not checked only when `look` was a SKIP.
 - How the game feels and performs: the user plays it.
 - Third-party code: `addons/` is neither swept nor linted.
 - Exports and builds: those need export templates and are a release step (`afe-godot-version`).

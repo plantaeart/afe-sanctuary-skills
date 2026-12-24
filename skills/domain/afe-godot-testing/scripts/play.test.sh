@@ -121,7 +121,14 @@ done <<'STEPS'
 {"expect": "Player:jumps"}
 {"expect": "Player:jumps", "gt": 5, "eq": 0}
 {"overview": "too-early"}
+{"screenshot": "../out"}
+{"screenshot": "a", "to": "../out"}
+{"screenshot": "a", "to": "a/b"}
+{"screenshot": "a", "to": ""}
 STEPS
+for bad in ../out /tmp a/b .hidden 'a b' ''; do
+	check "a subject that is no plain name is refused: '$bad'" "$(bash "$here/play.sh" "$game" "$tmp/pass.json" --to "$bad" >/dev/null 2>&1; echo $?) $(bash "$here/shot.sh" "$game" --to "$bad" >/dev/null 2>&1; echo $?)" "2 2"
+done
 
 cat >"$game/scenes/red.tscn" <<'TSCN'
 [gd_scene format=3]
@@ -285,7 +292,11 @@ GD
 	out=$(bash "$here/shot.sh" "$game" --overview 2>&1); code=$?
 	check "a scene with nothing to frame says so and keeps the normal picture" "$code $(grep -c '^SHOT .*main.png' <<<"$out") $(grep -c '^NOTE no overview' <<<"$out")" "0 1 1"
 	out=$(bash "$here/play.sh" "$game" "$tmp/pass.json" --window 2>&1)
-	check "a session with --window writes its screenshot, also as the last step" "$(grep -c '^SHOT .*after-move.png' <<<"$out")" 1
+	check "a session with --window writes its screenshot, also as the last step" "$(grep -c '^SHOT .*/test-results/playtest/after-move.png' <<<"$out")" 1
+	bash "$here/shot.sh" "$game" scenes/red.tscn --to level-1 >/dev/null 2>&1
+	echo '{"scene": "res://scenes/red.tscn", "steps": [{"screenshot": "start"}, {"screenshot": "door", "to": "menu"}]}' >"$tmp/to.json"
+	bash "$here/play.sh" "$game" "$tmp/to.json" --to level-2 --window >/dev/null 2>&1
+	check "a subject is the folder of the pictures, for a shot, a session and one step" "$(cd "$game/test-results" && ls level-1/red.png level-2/start.png menu/door.png 2>&1 | xargs)" "level-1/red.png level-2/start.png menu/door.png"
 else
 	echo "skip shots: no xvfb-run"
 fi
