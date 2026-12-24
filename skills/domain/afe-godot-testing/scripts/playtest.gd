@@ -13,7 +13,8 @@ extends SceneTree
 ##                                         where the mouse is, first the middle of the window)
 ##   {"expect": "Player:position:x", "gt": 10}   node path, then the property path; eq ne gt ge lt le
 ##   {"print": "Player:position"}          shows a value
-##   {"screenshot": "name"}                writes <out>/name.png when a window exists (skipped headless)
+##   {"screenshot": "name", "to": "level-1"}   writes <out>/name.png when a window exists (skipped headless); with `to`,
+##                                         test-results/level-1/name.png (letters, digits, - and _)
 ##   {"overview": "name"}                  the same for the whole scene from above, no HUD; the last step: it stops the game
 ## Node paths start below the scene's root. Every check prints PASS or FAIL; the process exits 1 on a FAIL. A step that is
 ## not one of these fails the session before it starts.
@@ -31,8 +32,8 @@ const STEPS := {
 	"click": ["at"],
 	"expect": OPS,
 	"print": [],
-	"screenshot": [],
-	"overview": [],
+	"screenshot": ["to"],
+	"overview": ["to"],
 }
 const BUTTONS := {
 	"left": MOUSE_BUTTON_LEFT, "right": MOUSE_BUTTON_RIGHT, "middle": MOUSE_BUTTON_MIDDLE
@@ -135,6 +136,11 @@ func _problem(step: Variant, last: bool) -> String:
 		return "unknown key"
 	if kind == "expect" and step.size() == 1:
 		return "needs one of %s" % ", ".join(OPS)
+	if kind in ["screenshot", "overview"]:
+		if value.contains("/") or value.contains("\\"):
+			return 'a picture has a plain name; its folder is "to"'
+		if step.has("to") and not _is_subject(step["to"]):
+			return "to needs a plain name such as level-1 (letters, digits, - and _)"
 	if kind == "overview" and not last:
 		return "it is the last step"
 	return ""
@@ -142,6 +148,11 @@ func _problem(step: Variant, last: bool) -> String:
 
 func _is_number(value: Variant) -> bool:
 	return typeof(value) in [TYPE_INT, TYPE_FLOAT]
+
+
+func _is_subject(value: Variant) -> bool:
+	var plain := RegEx.create_from_string("^[A-Za-z0-9][A-Za-z0-9_-]*\\z")
+	return typeof(value) == TYPE_STRING and plain.search(value) != null
 
 
 func _is_pair(value: Variant) -> bool:
@@ -190,9 +201,13 @@ func _step(step: Dictionary) -> void:
 	elif step.has("print"):
 		print("VALUE %s = %s" % [step["print"], _value(step["print"])])
 	elif step.has("screenshot"):
-		await _screenshot(String(step["screenshot"]), root)
+		await _screenshot(String(step["screenshot"]), root, _folder(step))
 	elif step.has("overview"):
-		await _overview(String(step["overview"]))
+		await _overview(String(step["overview"]), _folder(step))
+
+
+func _folder(step: Dictionary) -> String:
+	return "res://test-results/%s" % step["to"] if step.has("to") else _out
 
 
 func _send(event: InputEventMouse) -> void:
@@ -256,7 +271,7 @@ func _compare(op: String, actual: Variant, wanted: Variant) -> bool:
 
 ## A picture of the whole scene, fitted to the frame, without the HUD. It moves the view, so it stops the game (a camera
 ## script would take the view back) and nothing is put back.
-func _overview(name: String) -> void:
+func _overview(name: String, folder: String) -> void:
 	paused = true
 	var nodes := _below(root)
 	var view := _frame_3d(nodes)
@@ -266,7 +281,7 @@ func _overview(name: String) -> void:
 		print("NOTE no overview: the scene draws nothing to frame")
 		return
 	await process_frame
-	await _screenshot(name, view)
+	await _screenshot(name, view, folder)
 
 
 ## Internal children too: an old TileMap keeps its layers there.
@@ -376,13 +391,13 @@ func _frame_2d(nodes: Array[Node]) -> bool:
 	return true
 
 
-func _screenshot(name: String, view: Viewport) -> void:
+func _screenshot(name: String, view: Viewport, folder: String) -> void:
 	if DisplayServer.get_name() == "headless":
 		print("SKIP screenshot %s (no window: run with --window)" % name)
 		return
 	await RenderingServer.frame_post_draw
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_out))
-	var file := ProjectSettings.globalize_path("%s/%s.png" % [_out, name])
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(folder))
+	var file := ProjectSettings.globalize_path("%s/%s.png" % [folder, name])
 	var error := view.get_texture().get_image().save_png(file)
 	if error != OK:
 		_fail("screenshot %s: %s" % [file, error_string(error)])

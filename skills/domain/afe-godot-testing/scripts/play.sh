@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # Plays a scripted session of a game headless and reports PASS or FAIL per check (see playtest.gd for the script format).
-# Usage: play.sh <game> <script.json> [--window] [--out dir]   (game: the folder of project.godot; GODOT overrides the binary)
+# Usage: play.sh <game> <script.json> [--window] [--to subject] [--out dir]   (game: the folder of project.godot; GODOT overrides the binary)
 # --window: draws, so `screenshot` steps write their PNG. In a virtual display (xvfb-run) when there is one, so nothing
 #   opens on the desktop; else on the display of this machine; with neither it says so and exits 3.
+# --to: the pictures go to <game>/test-results/<subject>/ (default: playtest), a plain name such as level-1: letters, digits, - and _.
 # Exit 0 all checks pass, 1 a check or the game failed, 2 usage, 3 no display. Godot exits 0 on script errors: this reads its output.
 set -uo pipefail
 game=${1:-}
 script=${2:-}
-[ -f "$game/project.godot" ] && [ -f "$script" ] || { echo "usage: play.sh <game> <script.json> [--window] [--out dir]" >&2; exit 2; }
+usage() { echo "usage: play.sh <game> <script.json> [--window] [--to subject] [--out dir]" >&2; exit 2; }
+[ -f "$game/project.godot" ] && [ -f "$script" ] || usage
 shift 2
+window='' out=()
+while [ $# -gt 0 ]; do
+	case "$1" in
+	--window) window=1; shift ;;
+	--out) [ -n "${2:-}" ] || usage; out=(--out "$2"); shift 2 ;;
+	--to)
+		[[ ${2:-} =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || { echo "FAIL --to needs a plain name such as level-1 (letters, digits, - and _)" >&2; exit 2; }
+		out=(--out "res://test-results/$2"); shift 2 ;;
+	*) usage ;;
+	esac
+done
 run=() mode=(--headless)
-if [ "${1:-}" = --window ]; then
-	shift
+if [ -n "$window" ]; then
 	if command -v xvfb-run >/dev/null 2>&1; then
 		# Software OpenGL: the one renderer a virtual display always has.
 		run=(env -u WAYLAND_DISPLAY xvfb-run -a -s "-screen 0 1920x1080x24")
@@ -38,7 +50,7 @@ limit=()
 command -v timeout >/dev/null 2>&1 && limit=(timeout -k 10 300)
 log=$(mktemp)
 trap 'rm -f "$log"' EXIT
-"${limit[@]}" "${run[@]}" "$godot" "${mode[@]}" --path "$game" -s "$here/playtest.gd" -- "$(realpath "$script")" "$@" >"$log" 2>&1
+"${limit[@]}" "${run[@]}" "$godot" "${mode[@]}" --path "$game" -s "$here/playtest.gd" -- "$(realpath "$script")" "${out[@]}" >"$log" 2>&1
 code=$?
 grep -E '^(PASS|FAIL|NOTE|SKIP|SHOT|VALUE|PLAYTEST)' "$log"
 if grep -q -E 'SCRIPT ERROR|Parse Error|Failed to load script' "$log"; then
