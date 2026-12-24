@@ -296,7 +296,7 @@ GD
 	bash "$here/shot.sh" "$game" scenes/red.tscn --to level-1 >/dev/null 2>&1
 	echo '{"scene": "res://scenes/red.tscn", "steps": [{"screenshot": "start"}, {"screenshot": "door", "to": "menu"}]}' >"$tmp/to.json"
 	bash "$here/play.sh" "$game" "$tmp/to.json" --to level-2 --window >/dev/null 2>&1
-	check "a subject is the folder of the pictures, for a shot, a session and one step" "$(cd "$game/test-results" && ls level-1/red.png level-2/start.png menu/door.png 2>&1 | xargs)" "level-1/red.png level-2/start.png menu/door.png"
+	check "a subject is the folder of the pictures, for a shot, a session and one step" "$(cd "$game/test-results" && echo level-1/*.png level-2/*.png menu/*.png)" "level-1/red.png level-2/start.png menu/door.png"
 else
 	echo "skip shots: no xvfb-run"
 fi
