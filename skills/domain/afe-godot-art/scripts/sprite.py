@@ -33,7 +33,8 @@ def parse_color(key, value):
     if len(text) not in (6, 8) or any(c not in "0123456789abcdefABCDEF" for c in text):
         raise SpecError(f"palette '{key}': '{value}' is not #rrggbb, #rrggbbaa or null")
     channels = [int(text[i : i + 2], 16) for i in range(0, len(text), 2)]
-    return tuple(channels + [255] * (4 - len(channels)))
+    red, green, blue, alpha = channels + [255] * (4 - len(channels))
+    return (red, green, blue, alpha)
 
 
 def render_frame(palette, where, rows):
@@ -83,7 +84,7 @@ def sheet(images):
 
 def preview(sheets, scale):
     gap = scale * 2
-    strips = [sheet(images).resize((images[0].width * len(images) * scale, images[0].height * scale), Image.NEAREST) for images in sheets.values()]
+    strips = [sheet(images).resize((images[0].width * len(images) * scale, images[0].height * scale), Image.Resampling.NEAREST) for images in sheets.values()]
     out = Image.new("RGBA", (max(s.width for s in strips) + gap * 2, sum(s.height + gap for s in strips) + gap), (90, 90, 90, 255))
     y = gap
     for strip in strips:

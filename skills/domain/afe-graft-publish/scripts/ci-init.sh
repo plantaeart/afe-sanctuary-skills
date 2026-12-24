@@ -1,19 +1,18 @@
 #!/usr/bin/env bash
 # Writes a CI workflow and the community files a public Graft repo needs. Only files that do not exist yet.
-# Usage: ci-init.sh [--dry-run] [--dependabot] [dir]
+# Usage: ci-init.sh [--dry-run] [dir]
 # The commands come from the project: justfile recipes (lint, typecheck, test, else check) in a Nix shell,
 # else package.json scripts, else ruff and pytest. Nothing is installed or run here.
 set -euo pipefail
 
 dry=0
-dependabot=0
-while [ "${1:-}" = "--dry-run" ] || [ "${1:-}" = "--dependabot" ]; do
-	case "$1" in --dry-run) dry=1 ;; --dependabot) dependabot=1 ;; esac
+if [ "${1:-}" = "--dry-run" ]; then
+	dry=1
 	shift
-done
+fi
 cd "${1:-.}"
 
-# Pinned by commit (the comment holds the release). Refresh them with Dependabot or by hand.
+# Pinned by commit (the comment holds the release). Refresh them by hand.
 checkout='actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1'
 nix='cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31.11.3'
 node='actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0'
@@ -194,17 +193,6 @@ The problem, the feature or the refactor, in one or two plain sentences.
 - One bullet per element changed, in the order a reader would follow it.
 - Readable, not too technical: say what each piece now does; name a file or function only when it helps.
 EOF
-
-if [ "$dependabot" -eq 1 ]; then
-	put .github/dependabot.yml <<'EOF'
-version: 2
-updates:
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
-EOF
-fi
 
 if [ -d .agents/skills ] && ! skills_job; then
 	echo "note   no lint-skills job: install the afe-ci-check skill to validate the skills in CI"
