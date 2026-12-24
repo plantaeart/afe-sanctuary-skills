@@ -99,7 +99,7 @@ def render(score):
     beat_samples = RATE * 60.0 / tempo
     length = round(total_beats * beat_samples)
     rng = np.random.default_rng(score.get("seed", 1))
-    mix = sum(render_track(t, i, total_beats, beat_samples, length, rng) for i, t in enumerate(tracks))
+    mix = sum((render_track(t, i, total_beats, beat_samples, length, rng) for i, t in enumerate(tracks)), np.zeros(length))
     peak = float(np.max(np.abs(mix)))
     return mix * (0.9 / peak) if peak > 0.9 else mix
 

@@ -27,11 +27,11 @@ Licence, README, `assets/logo.svg` (a plain SVG up to 64 KB, the picture the AFE
 
 ## 3. CI and community files
 
-`bash $S/ci-init.sh --dry-run`, show the list, then `bash $S/ci-init.sh [--dependabot]`.
+`bash $S/ci-init.sh --dry-run`, show the list, then `bash $S/ci-init.sh`.
 
 - Writes only what is missing, never overwrites. It reads the project: justfile recipes `lint`, `typecheck`, `test` (else `check`) inside a Nix shell when there is a `flake.nix`, else the `package.json` scripts, else ruff and pytest. Exit 3: nothing runnable found, tell the user and ask which commands CI should run.
 - Adds a `lint-skills` job when `.agents/skills` exists (it needs the `afe-ci-check` skill).
-- Every action is pinned to a commit with its release in a comment. Dependabot (`--dependabot`) is optional; offer it, do not push it.
+- Every action is pinned to a commit with its release in a comment. Refresh the pins by hand.
 - Run the same commands locally before the PR; read the generated workflow once.
 - Then the change goes in by pull request (the `afe-commit` skill; `afe-release` for tags). Wait for the checks on the PR and on `main` to be green: the ruleset in step 4 can only name checks GitHub has seen.
 
