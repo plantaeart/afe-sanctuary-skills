@@ -33,7 +33,7 @@ Change the script, never the workflow: CI only installs tools and calls the same
 
 ## Workflows
 
-Actions are pinned by commit SHA with the version in a comment, permissions are `contents: read`, checkouts do not persist credentials, and nothing uses `pull_request_target`. Dependabot keeps the pins current.
+Actions are pinned by commit SHA with the version in a comment, permissions are `contents: read`, checkouts do not persist credentials, and nothing uses `pull_request_target`. The pins are refreshed by hand.
 
 ## Branch protection
 
