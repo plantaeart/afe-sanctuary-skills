@@ -104,5 +104,5 @@ gh api -X POST repos/$repo/rulesets --input - <<'JSON'
 JSON
 
 # 6. Check, from a clean checkout: a direct push to main must be rejected.
-git commit --allow-empty -m "test: rejected" && git push origin main; git reset --hard origin/main
+git commit --allow-empty -m "test: rejected" && git push origin main; git reset --hard origin/main # guard-ok: printed for the owner to try, a rejected push is expected
 EOF

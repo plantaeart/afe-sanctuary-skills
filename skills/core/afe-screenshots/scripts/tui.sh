@@ -47,7 +47,7 @@ if [ "$list" -eq 1 ]; then echo "$ALL" | tr '_' '-'; exit 0; fi
 missing=""
 for tool in tmux "${render_cmd[0]}"; do command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"; done
 if [ "$mode" = gif ]; then command -v ffmpeg >/dev/null 2>&1 || missing="$missing ffmpeg"; fi
-if [ "${render_cmd[0]}" = python3 ] && ! python3 -c "import PIL" 2>/dev/null; then missing="$missing python3-Pillow"; fi
+if [ "${render_cmd[0]}" = python3 ] && ! python3 -c "import PIL" 2>/dev/null; then missing="$missing python3-Pillow"; fi # guard-ok: checks that a module is installed
 [ -z "$missing" ] || { echo "missing:$missing" >&2; exit 2; }
 
 if [ "$mode" = gif ]; then PANE_COLS=$GIF_COLS PANE_ROWS=$GIF_ROWS; else PANE_COLS=$COLS PANE_ROWS=$ROWS; fi

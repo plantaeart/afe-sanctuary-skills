@@ -26,7 +26,7 @@ const [preset, out] = args;
 if (!PRESETS.includes(preset) || !out || !Number.isInteger(seed)) {
 	die(`usage: sfx.mjs <${PRESETS.join('|')}> <out.wav|out.ogg> [--seed N]`);
 }
-if (!existsSync(lib)) die('jsfxr is not installed: run `npm install jsfxr` in the current folder, or set JSFXR_MJS to its sfxr.mjs');
+if (!existsSync(lib)) die('jsfxr is not installed: run `npm install jsfxr` in the current folder, or set JSFXR_MJS to its sfxr.mjs'); // guard-ok: an error message, runs nothing
 
 // mulberry32: a small seeded generator, so a seed is a sound.
 let state = seed >>> 0;

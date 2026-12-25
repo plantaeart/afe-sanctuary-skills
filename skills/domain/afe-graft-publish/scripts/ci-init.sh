@@ -36,7 +36,7 @@ case "$pm" in
 bun) install="bun install --frozen-lockfile" ;;
 pnpm) install="pnpm install --frozen-lockfile" ;;
 yarn) install="yarn install --frozen-lockfile" ;;
-npm) if have package-lock.json; then install="npm ci"; else install="npm install"; fi ;;
+npm) if have package-lock.json; then install="npm ci"; else install="npm install"; fi ;; # guard-ok: writes a CI file
 *) install="" ;;
 esac
 
@@ -108,7 +108,7 @@ EOF
 		[ "$pm" = "npm" ] || printf '\n      - name: Enable the package manager\n        run: corepack enable\n'
 	else
 		printf '\n      - name: Set up Python\n        uses: %s\n        with:\n          python-version: "3.x"\n' "$python"
-		have requirements.txt && printf '\n      - name: Install dependencies\n        run: pip install -r requirements.txt\n'
+		have requirements.txt && printf '\n      - name: Install dependencies\n        run: pip install -r requirements.txt\n' # guard-ok: writes a CI file
 	fi
 	[ -z "$install" ] || printf '\n      - name: Install dependencies\n        run: %s%s\n' "$run" "$install"
 	for i in "${!cmds[@]}"; do

@@ -15,11 +15,11 @@ flake.nix, .envrc, justfile          dev shell and entry points
 
 | Script | Does |
 | --- | --- |
-| `validate-skills.sh` | `skills-ref validate` and `skill-check` on every skill (skill-check runs on a flat copy; its vendor security scan needs a paid token, so `check-content.sh` replaces it) |
+| `validate-skills.sh` | `skills-ref validate` and `skill-check` on every skill (skill-check runs on a flat copy; its vendor security scan needs a paid token, so `check-guard.ts` replaces it) |
 | `validate-repo.sh` | layout, `afe-` naming, name = folder, size, no binaries or symlinks, exec bit, third-party list, README skill list in sync |
-| `check-content.sh` | skill text: hidden unicode, prompt-injection phrases, remote-exec, exfiltration, encoded blobs, HTML comments |
+| `check-guard.ts` | the guard-rails of `guard.ts` on skill text, scripts and files: hidden unicode, prompt injection, remote exec, exfiltration, encoded blobs, HTML comments, access tokens, network access, inline code, credential paths, runtime downloads and publishing, destructive `rm`, `sudo`, unsafe calls, HTML that loads anything, links, binaries, unscanned code |
 | `scan-private.sh` | patterns in `private-patterns.txt` (local paths, emails, tokens, private project names) |
-| `check-scripts.sh` | shebang and executable bit on every file of a skill's `scripts/`, `bash -n`, shellcheck, py_compile, node --check, deny-list on shipped scripts and HTML (CSP required, no external URLs); a file of an unknown script type, or an executable or shebang file of one, is an error |
+| `check-scripts.sh` | shebang and executable bit on every file of a skill's `scripts/`, `bash -n`, shellcheck, py_compile, node --check; a file of an unknown script type, or an executable or shebang file of one, is an error |
 | `run-tests.sh` | runs every `*.test.sh` (bash), `*.test.py` (python3) and `*.test.ts\|mjs\|js\|cjs` (node) in skills/ and scripts/; a test in another language is an error |
 | `scripts-gate.test.sh` | tests the two gates above on a throwaway copy |
 | gitleaks | secrets in the full git history (CI) |

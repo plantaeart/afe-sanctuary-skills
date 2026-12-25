@@ -4,7 +4,7 @@
 # shellcheck disable=SC2015 # `ok` never fails
 set -uo pipefail
 export PYTHONDONTWRITEBYTECODE=1
-python3 -c "import PIL, numpy" 2>/dev/null || { echo "skip art tests: python3 with Pillow and NumPy not found"; exit 0; }
+python3 -c "import PIL, numpy" 2>/dev/null || { echo "skip art tests: python3 with Pillow and NumPy not found"; exit 0; } # guard-ok: test fixture on a throwaway folder
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 arts() { bash "$here/art.sh" "$@"; }
 verify=$here/../../afe-godot-verify/scripts/verify.sh
@@ -72,7 +72,7 @@ says() { if grep -q -E "$2" "$tmp/out"; then ok "$1"; else bad "$1"; cat "$tmp/o
 shot() { (cd "$g" && find . -type f -exec md5sum {} + | sort -k2; find . -printf '%p %T@\n' | sort) >"$1"; }
 same() { local label=$1; shift; if cmp -s "$@"; then ok "$label"; else bad "$label"; fi; }
 differ() { local label=$1; shift; if cmp -s "$@"; then bad "$label"; else ok "$label"; fi; }
-paint() { python3 -c 'import sys
+paint() { python3 -c 'import sys # guard-ok: test fixture on a throwaway folder
 from PIL import Image
 i=Image.open(sys.argv[1]).convert("RGBA"); i.putpixel((0,0),(1,2,3,255)); i.save(sys.argv[1])' "$1"; }
 mkdir -p "$g"; cp "$game/project.godot" "$g/"
@@ -132,7 +132,7 @@ echo '{"palette": {"k": "#ff0000"}, "animations": {"idle": [["kk"]]}}' >"$src/he
 # a game made before there was a record
 arts --outdated "$g" >/dev/null; rm "$lock"; touch -d '2030-01-01' "$src"/*.json
 shot "$tmp/before"; outdated "no record, same content: nothing to make (dry run)" 0 '^art: 3 up to date$' --dry-run; shot "$tmp/after"; same "a dry run writes no record" "$tmp/before" "$tmp/after"
-python3 -c 'import sys
+python3 -c 'import sys # guard-ok: test fixture on a throwaway folder
 from PIL import Image
 Image.open(sys.argv[1]).save(sys.argv[1], compress_level=0)' "$spr/hero_idle.png"; cp "$spr/hero_idle.png" "$tmp/packed.png"
 outdated "no record, same content: only the record is written" 0 '^art: 3 up to date \(3 recorded for the first time\)$'
@@ -189,7 +189,7 @@ J
 	"$godot" --headless --path "$game" --import >/dev/null 2>&1
 	expect "gate art step passes" bash "$verify" "$game" --only art
 	cp "$game/assets/tiles/ground.png" "$tmp/ground.keep"
-	python3 -c "
+	python3 -c " # guard-ok: test fixture on a throwaway folder
 from PIL import Image
 p='$game/assets/tiles/ground.png'
 i=Image.open(p).convert('RGBA'); i.putpixel((0,0),(255,0,0,255)); i.save(p)"

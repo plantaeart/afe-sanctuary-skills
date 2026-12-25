@@ -175,12 +175,12 @@ case "${1:-}" in
     ! printf '%s\n' "$body" | grep -qx SHIP_PR_BODY || die "the body must not contain a line SHIP_PR_BODY"
     draft=""
     [ "${5:-}" = --draft ] && draft=" --draft"
-    printf '%s\n' "git push -u origin $(quote "$2") && gh pr create --base $(quote "$base") --head $(quote "$2") --title $(quote "$3")$draft --body \"\$(cat <<'SHIP_PR_BODY'" "$body" "SHIP_PR_BODY" ")\""
+    printf '%s\n' "git push -u origin $(quote "$2") && gh pr create --base $(quote "$base") --head $(quote "$2") --title $(quote "$3")$draft --body \"\$(cat <<'SHIP_PR_BODY'" "$body" "SHIP_PR_BODY" ")\"" # guard-ok: prints the command for the user, does not run it
     ;;
   push)
     warn_unverified
     [ -n "$branch" ] || die "detached HEAD: switch to a branch first"
-    cmd="git push -u origin $(quote "$branch")"
+    cmd="git push -u origin $(quote "$branch")" # guard-ok: prints the command for the user, does not run it
     tags=$(git tag --points-at HEAD --list "${prefix}*")
     for t in $tags; do cmd="$cmd $(quote "$t")"; done
     if remote=$(git ls-remote --tags --refs origin 2>/dev/null); then
@@ -199,7 +199,7 @@ case "${1:-}" in
     shift
     split_args "$@"
     [ "${#files[@]}" -eq 0 ] || die "tag-after-merge takes no file: ${files[*]}"
-    echo "git switch $(quote "$base") && git pull --ff-only && git tag $tag$suffix && git push origin $tag$suffix"
+    echo "git switch $(quote "$base") && git pull --ff-only && git tag $tag$suffix && git push origin $tag$suffix" # guard-ok: prints the command for the user, does not run it
     ;;
   *) die "usage: ship.sh <info|commit|suggest-branch|branch|pr|push|tag-after-merge> ..." ;;
 esac

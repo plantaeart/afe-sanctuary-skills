@@ -34,7 +34,7 @@ echo ""
 echo "--- skill-check ---"
 # skill-check takes the folder after skills/ for the skill directory, so the
 # skills/<class>/<skill>/ layout would fail its name rule. Validate a flat copy.
-# The vendor security scan needs a paid token, so it is off; scripts/check-content.sh
+# The vendor security scan needs a paid token, so it is off; scripts/check-guard.ts
 # and scripts/check-scripts.sh are the offline security guard-rails.
 if command -v npx >/dev/null 2>&1; then
 	flat="$(mktemp -d)"
@@ -42,7 +42,7 @@ if command -v npx >/dev/null 2>&1; then
 	for dir in "${SKILLS_DIR}"/*/*/; do
 		cp -R "${dir%/}" "${flat}/"
 	done
-	npx -y skill-check@1.2.0 check --no-security-scan "${flat}" || status=1
+	npx -y skill-check@1.2.0 check --no-security-scan "${flat}" || status=1 # guard-ok: runs the pinned skill checker
 elif [ -n "${STRICT}" ]; then
 	missing_tool "npx (CI sets up Node.js)"
 else

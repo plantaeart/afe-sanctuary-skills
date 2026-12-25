@@ -94,7 +94,7 @@ test('text that is not there fails and says what is', () => {
 });
 
 const has = (command) => spawnSync('sh', ['-c', command], { encoding: 'utf8' }).status === 0;
-const readable = has('python3 -c "import PIL"') && has('command -v tesseract');
+const readable = has('python3 -c "import PIL"') && has('command -v tesseract'); // guard-ok: checks that a module is installed
 
 test('text on a coloured button and in an outlined one is read', { skip: readable ? false : 'needs tesseract and Pillow' }, () => {
 	const dir = mkdtempSync(join(tmpdir(), 'desktop-read-'));
