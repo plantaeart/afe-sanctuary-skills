@@ -70,7 +70,7 @@ fi
 
 missing=""
 for tool in bwrap sway swaymsg grim wtype tesseract python3; do command -v "$tool" >/dev/null 2>&1 || missing="$missing $tool"; done
-if command -v python3 >/dev/null 2>&1 && ! python3 -c "import PIL" 2>/dev/null; then missing="$missing python3-Pillow"; fi
+if command -v python3 >/dev/null 2>&1 && ! python3 -c "import PIL" 2>/dev/null; then missing="$missing python3-Pillow"; fi # guard-ok: checks that a module is installed
 [ -z "$missing" ] || refuse "missing:$missing (references/desktop.md says how to get them)"
 
 if [ -z "${SHOTS_INSIDE:-}" ]; then

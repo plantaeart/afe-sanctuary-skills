@@ -38,7 +38,7 @@ echo
 echo "--- skill-check $check_version ---"
 if command -v npx >/dev/null 2>&1; then
   # The vendor security scan needs an outside service and fails a CI job that has none ("security FAIL" with no findings): this check is the format one.
-  npx --yes "skill-check@$check_version" check --no-security-scan "$root" || status=1
+  npx --yes "skill-check@$check_version" check --no-security-scan "$root" || status=1 # guard-ok: runs the pinned skill checker
 else
   missing npx "install Node.js"
 fi

@@ -18,17 +18,18 @@ Skills we do not own do not go in `skills/`: add a line to `third-party.tsv` ins
 | Rule | Check |
 | --- | --- |
 | Valid skill spec | `skills-ref validate` |
-| No unsafe skill content | `scripts/check-content.sh` (offline skill-text scan) |
+| No unsafe skill content or script (see below) | `scripts/check-guard.ts` |
 | `afe-` name equals folder, layout, size under 200 KB, no binaries, no symlinks | `scripts/validate-repo.sh` |
 | README skill list up to date | `scripts/gen-readme.sh --check` |
 | No local paths, emails, tokens or private project names | `scripts/scan-private.sh`, gitleaks |
-| Scripts: shellcheck-clean; no network, no `curl \| sh`, no `eval`, no destructive `rm`, no `sudo` | `scripts/check-scripts.sh` |
+| Scripts: shellcheck-clean | `scripts/check-scripts.sh` |
+| Scripts: no network, no `curl \| sh`, no `eval`, no destructive `rm`, no `sudo`, no inline code, no reading credential folders, no runtime download or push; a reviewed exception says why on the line (`# guard-ok: <why>`) | `scripts/check-guard.ts` |
 | A skill's `scripts/` holds runnable scripts only, each with a shebang (`#!/usr/bin/env <interpreter>`) and the executable bit; templates and data go in `assets/` or `references/` | `scripts/check-scripts.sh` |
 | Every file is a scanned script type (`sh`, `py`, `js`, `mjs`, `cjs`, `ts`, `gd`, `html`) or plain data (`md`, `txt`, `json`, `tscn`, `godot`, `yml`, `yaml`, `csv`, `tsv`, `svg`); anything else, or an executable or shebang file of another type, is an error | `scripts/check-scripts.sh` |
 | Every test file runs: `*.test.sh` (bash), `*.test.py` (python3), `*.test.ts\|mjs\|js\|cjs` (node); a test in another language is an error | `scripts/run-tests.sh` |
 | Workflows pinned and least-privilege | zizmor |
 
-A script in a language that is not listed is refused on purpose, so nothing ships without being scanned. To allow a new language, add its scanner (and a test runner) to `scripts/check-scripts.sh` and `scripts/run-tests.sh` in the same PR.
+A script in a language that is not listed is refused on purpose, so nothing ships without being scanned. To allow a new language, add its scanner to `scripts/guard.ts` and `scripts/check-scripts.sh` (and a test runner) and `scripts/run-tests.sh` in the same PR.
 
 A script is only worth shipping if it is deterministic and read-only or confined to the project. Prefer no script.
 
@@ -45,3 +46,5 @@ Without Nix, install `uv`, Node, `shellcheck` and `gitleaks` yourself; a missing
 ## Pull requests
 
 Small and focused. The PR template has the checklist. A maintainer reviews every change (CODEOWNERS).
+
+`scripts/guard.ts` is the one set of guard-rails: AFE ships a byte-for-byte copy to check a Graft before loading it, and honours no `guard-ok` note there. Copy the file over after you change it.

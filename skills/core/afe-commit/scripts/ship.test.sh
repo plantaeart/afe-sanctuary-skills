@@ -20,7 +20,7 @@ make_repo() {
 	printf '{\n  "name": "x",\n  "version": "1.0.0"\n}\n' >package.json
 	git add -A
 	git commit -q -m "chore: start"
-	git push -q origin main 2>/dev/null
+	git push -q origin main 2>/dev/null # guard-ok: test fixture on a throwaway folder
 }
 make_repo r
 repo=$dir/r
@@ -93,7 +93,7 @@ expect "an existing branch is refused" 2
 printf 'Body line\n' >"$dir/body.md"
 ship pr "feat/x" "feat: add x" "$dir/body.md"
 expect "pr" 0
-has "push and create" "git push -u origin 'feat/x' && gh pr create --base 'main' --head 'feat/x' --title 'feat: add x' --body \"\$(cat <<'SHIP_PR_BODY'"
+has "push and create" "git push -u origin 'feat/x' && gh pr create --base 'main' --head 'feat/x' --title 'feat: add x' --body \"\$(cat <<'SHIP_PR_BODY'" # guard-ok: test fixture on a throwaway folder
 has "body inside" "Body line"
 has "closed heredoc" "SHIP_PR_BODY"
 ship pr "feat/x" "feat: add x" "$dir/body.md" --draft
@@ -106,17 +106,17 @@ expect "a body that closes the heredoc is refused" 2
 
 # --- push: the branch, the tags at HEAD, a warning for tags the origin lacks
 ship push
-is "push line" "git push -u origin 'main'"
+is "push line" "git push -u origin 'main'" # guard-ok: test fixture on a throwaway folder
 git -C "$repo" commit -q --allow-empty -m "chore: empty"
 git -C "$repo" push -q origin main 2>/dev/null
 git -C "$repo" tag v0.9.0 HEAD~1
 ship push
 has "a local tag the origin lacks is named" "WARN: local tags origin lacks (not pushed): v0.9.0"
 is_line=$(printf '%s\n' "$out" | tail -n 1)
-[ "$is_line" = "git push -u origin 'main'" ] || { echo "FAIL: an old tag must not ride along (got: $is_line)" >&2; fails=$((fails + 1)); }
+[ "$is_line" = "git push -u origin 'main'" ] || { echo "FAIL: an old tag must not ride along (got: $is_line)" >&2; fails=$((fails + 1)); } # guard-ok: test fixture on a throwaway folder
 git -C "$repo" tag v1.0.0
 ship push
-has "the tag at HEAD goes with the push" "git push -u origin 'main' 'v1.0.0'"
+has "the tag at HEAD goes with the push" "git push -u origin 'main' 'v1.0.0'" # guard-ok: test fixture on a throwaway folder
 has "the old one is still named" "v0.9.0"
 git -C "$repo" checkout -q --detach
 ship push
@@ -126,7 +126,7 @@ git -C "$repo" tag -d v0.9.0 v1.0.0 >/dev/null
 
 # --- tag-after-merge
 ship tag-after-merge
-is "tag after merge" "git switch 'main' && git pull --ff-only && git tag v1.0.0 && git push origin v1.0.0"
+is "tag after merge" "git switch 'main' && git pull --ff-only && git tag v1.0.0 && git push origin v1.0.0" # guard-ok: test fixture on a throwaway folder
 git -C "$repo" tag v1.0.0
 ship tag-after-merge
 expect "a tag that exists is refused" 2
@@ -218,7 +218,7 @@ has "the allowed ones are named" "--release"
 ship info "release: v2.1.0 (a)"
 has "info names the variant" "or v2.1.0+release with --release"
 ship tag-after-merge --release
-has "tag-after-merge takes the variant" "git tag v2.1.0+release && git push origin v2.1.0+release"
+has "tag-after-merge takes the variant" "git tag v2.1.0+release && git push origin v2.1.0+release" # guard-ok: test fixture on a throwaway folder
 git -C "$repo" tag "v2.1.0+release"
 ship tag-after-merge
 expect "a tag of any variant means the version is taken" 2

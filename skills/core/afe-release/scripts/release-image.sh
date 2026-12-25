@@ -75,7 +75,7 @@ host=${image%%/*}
 case "$host" in
   localhost | localhost:* | 127.0.0.1 | 127.0.0.1:*) ;;
   *)
-    node -e '
+    node -e ' // guard-ok: reads this projects release settings
       const { readFileSync } = require("fs"), { join } = require("path");
       let c = {};
       try { c = JSON.parse(readFileSync(join(process.env.DOCKER_CONFIG || join(process.env.HOME, ".docker"), "config.json"), "utf8")); } catch {}

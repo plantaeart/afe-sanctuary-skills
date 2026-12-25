@@ -88,11 +88,11 @@ pr)
 	! printf '%s\n' "$body" | grep -qx PR_BODY || die 'the body must not contain a line PR_BODY'
 	draft=""
 	[ "${5:-}" = --draft ] && draft=" --draft"
-	printf '%s\n' "git push -u origin $(quote "$2") && gh pr create --base $(quote "$base") --head $(quote "$2") --title $(quote "$3")$draft --body \"\$(cat <<'PR_BODY'" "$body" "PR_BODY" ")\""
+	printf '%s\n' "git push -u origin $(quote "$2") && gh pr create --base $(quote "$base") --head $(quote "$2") --title $(quote "$3")$draft --body \"\$(cat <<'PR_BODY'" "$body" "PR_BODY" ")\"" # guard-ok: prints the command for the user, does not run it
 	;;
 push)
 	[ -n "$branch" ] || die 'detached HEAD: switch to a branch first'
-	cmd="git push -u origin $(quote "$branch")"
+	cmd="git push -u origin $(quote "$branch")" # guard-ok: prints the command for the user, does not run it
 	tags=$(git tag --points-at HEAD --list 'v*')
 	for t in $tags; do cmd="$cmd $(quote "$t")"; done
 	if remote=$(git ls-remote --tags --refs origin 2>/dev/null); then
@@ -107,7 +107,7 @@ push)
 tag-after-merge)
 	# On the PR branch the bump is already committed (HEAD == project.godot): only the tag decides.
 	tag_exists && die "a tag of v$now already exists: this change has no new version to tag"
-	echo "git switch $(quote "$base") && git pull --ff-only && git tag v$now && git push origin v$now"
+	echo "git switch $(quote "$base") && git pull --ff-only && git tag v$now && git push origin v$now" # guard-ok: prints the command for the user, does not run it
 	;;
 *) die 'usage: ship.sh <info|commit|push|suggest-branch|branch|pr|tag-after-merge> ...' ;;
 esac

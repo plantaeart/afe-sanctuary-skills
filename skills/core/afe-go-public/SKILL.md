@@ -22,7 +22,7 @@ Test each of these anonymously; they answer 404 or 401 today:
 
 | What | Why |
 | --- | --- |
-| Raw file URLs (`raw.githubusercontent.com/...`), so any `curl ... \| sh` installer | private repos do not serve them to anonymous users |
+| Raw file URLs (`raw.githubusercontent.com/...`), so any installer piped from `curl` into a shell | private repos do not serve them to anonymous users |
 | Release assets (`releases/latest/download/...`), so auto-updaters and download links | anonymous access; and a **draft** release is never "latest": publish it |
 | Container images and packages | a package has its own visibility, separate from the repo: set it public by hand |
 | Pages and docs sites, badges, links in the README | they read the repo as a stranger |

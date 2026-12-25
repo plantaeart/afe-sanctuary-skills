@@ -53,7 +53,7 @@ const known = (where, object, keys) => {
 
 function loadDeps() {
 	if (!modules) {
-		console.error('model: three.js and @gltf-transform are not installed: run your setup recipe (or `npm install three @gltf-transform/core @gltf-transform/functions`, or set MODEL_NODE_MODULES)');
+		console.error('model: three.js and @gltf-transform are not installed: run your setup recipe (or `npm install three @gltf-transform/core @gltf-transform/functions`, or set MODEL_NODE_MODULES)'); // guard-ok: an error message, runs nothing
 		process.exit(1);
 	}
 	// GLTFExporter reads blobs with FileReader, which node does not have.

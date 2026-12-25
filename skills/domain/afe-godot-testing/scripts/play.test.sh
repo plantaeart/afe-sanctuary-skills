@@ -4,7 +4,7 @@
 # Skipped without godot, node, git or Pillow. Usage: bash play.test.sh
 set -uo pipefail
 for tool in godot node git; do command -v "$tool" >/dev/null 2>&1 || { echo "skip playtest tests: no $tool"; exit 0; }; done
-python3 -c 'import PIL' 2>/dev/null || { echo "skip playtest tests: python3 with Pillow not found"; exit 0; }
+python3 -c 'import PIL' 2>/dev/null || { echo "skip playtest tests: python3 with Pillow not found"; exit 0; } # guard-ok: checks that a module is installed
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT # rm-ok: mktemp dir
@@ -136,7 +136,7 @@ if command -v xvfb-run >/dev/null 2>&1; then
 	out=$(bash "$here/shot.sh" "$game" scenes/red.tscn 2>&1); code=$?
 	check "a shot of a scene exits 0" "$code" 0
 	png=$(sed -n 's/^SHOT //p' <<<"$out")
-	check "it is a picture of the scene, not a blank one" "$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); print(i.getpixel((i.width // 2, i.height // 2)))' "$png" 2>&1)" "(255, 0, 0)"
+	check "it is a picture of the scene, not a blank one" "$(python3 -c 'import sys; from PIL import Image; i = Image.open(sys.argv[1]).convert("RGB"); print(i.getpixel((i.width // 2, i.height // 2)))' "$png" 2>&1)" "(255, 0, 0)" # guard-ok: test fixture on a throwaway folder
 	check "without --overview there is one picture" "$(grep -c '^SHOT' <<<"$out")" 1
 
 	# seen <picture>: which of the pure colours are in it, and whether what is drawn over the grey spans most of a side

@@ -180,7 +180,7 @@ Not copied here. Install from their upstream: `npx skills add <source> --skill <
 
 ## Trust
 
-Skills are instructions an agent follows, and their scripts run on your machine. CI runs on every push and pull request: [`skills-ref`](https://github.com/agentskills/agentskills) and `skill-check` on every skill, an offline scan of skill text (hidden unicode, prompt-injection phrases, remote execution), a deny-list and shellcheck on every script (no network, no `curl | sh`, no destructive `rm`), a private-string scan, gitleaks, and zizmor on the workflows. `main` only takes pull requests with those checks green. Details in [SECURITY.md](SECURITY.md) and [README.dev.md](README.dev.md).
+Skills are instructions an agent follows, and their scripts run on your machine. CI runs on every push and pull request: [`skills-ref`](https://github.com/agentskills/agentskills) and `skill-check` on every skill, an offline scan of skill text (hidden unicode, prompt-injection phrases, remote execution), guard-rails and shellcheck on every script (no network, no `curl | sh`, no destructive `rm`, no runtime download), a private-string scan, gitleaks, and zizmor on the workflows. `main` only takes pull requests with those checks green. Details in [SECURITY.md](SECURITY.md) and [README.dev.md](README.dev.md).
 
 ## License
 
