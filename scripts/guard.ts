@@ -178,7 +178,11 @@ function headOf(path: string): Buffer {
 }
 
 /** What is wrong with one file of the scope. `optOuts`: honour the reviewed notes on script lines. */
-export function checkFile(root: string, { file, stats, code }: Checked, optOuts = false): Finding[] {
+export function checkFile(
+	root: string,
+	{ file, stats, code }: Checked,
+	optOuts = false
+): Finding[] {
 	const whole = (rule: Rule): Finding[] => [{ file, line: 0, rule }];
 	if (stats.isSymbolicLink()) return code ? whole('symlink') : [];
 	if (!stats.isFile()) return [];
@@ -201,8 +205,7 @@ export function checkFile(root: string, { file, stats, code }: Checked, optOuts 
 	const scriptRules = language ? rulesOf(language) : [];
 	content.split('\n').forEach((line, i) => {
 		const hit = new Set<Rule>();
-		for (const [rule, pattern] of [...textRules, ...SECRETS])
-			if (pattern.test(line)) hit.add(rule);
+		for (const [rule, pattern] of [...textRules, ...SECRETS]) if (pattern.test(line)) hit.add(rule);
 		if (scriptRules.length && !/^\s*(#|\/\/)/.test(line))
 			for (const [rule, pattern] of scriptRules)
 				if (pattern.test(line) && !(optOuts && excused(line, rule))) hit.add(rule);
