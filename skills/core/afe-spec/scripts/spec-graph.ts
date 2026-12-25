@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The file graph of a project: which file imports or names which. Read from the text of the files (quoted import
-// specifiers and quoted paths), so it needs no build and no language server; plain node, no dependency.
+// specifiers and quoted paths, and python import lines), so it needs no build and no language server; plain node, no
+// dependency.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import type { Template } from './spec-core.ts';
@@ -16,7 +17,9 @@ const SKIP_DIRS = new Set([
 	'__pycache__',
 	'__screenshots__'
 ]);
-const DEFAULT_EXTENSIONS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'svelte', 'vue'];
+const DEFAULT_EXTENSIONS = ['ts', 'tsx', 'js', 'jsx', 'mjs', 'cjs', 'svelte', 'vue', 'py'];
+/** `from x import (a, b)` or `import x, y` at the start of a line. */
+const PY_IMPORT = /^[ \t]*(?:from[ \t]+(\.*[\w.]*)[ \t]+import[ \t]+(\([^)]*\)|[^\n#;]+)|import[ \t]+([\w. \t,]+))/gm;
 /** A quoted string without spaces: an import specifier or a path (not a backtick one: that is prose in a comment or a template). */
 const LITERAL = /(['"])([^'"`\s\\]{2,200})\1/g;
 /** Comment-only lines and trailing line comments: a path in a comment names no dependency. */
@@ -38,6 +41,35 @@ export interface Graph {
 	folders: readonly (readonly [string, string[]])[];
 	/** The project file or folder a quoted path names, read from the file `from`; undefined when it names none. */
 	resolve(from: string, literal: string): { file?: string; dir?: string } | undefined;
+	/**
+	 * The files a python module name means from the file `from`: the module first, then the packages that run with it.
+	 * `exact`: only when the module itself is a file.
+	 */
+	module(from: string, name: string, exact?: boolean): string[];
+}
+
+/** See `Graph.module`: a dotted name is looked for from the file's folder up to the root, then under `src`. */
+function resolveModule(from: string, name: string, files: ReadonlySet<string>, exact = false): string[] {
+	const dots = name.length - name.replace(/^\.+/, '').length;
+	const parts = name.slice(dots).split('.').filter(Boolean);
+	const bases: string[] = [];
+	if (dots) {
+		let base = posix.dirname(from);
+		for (let i = 1; i < dots; i++) base = posix.dirname(base);
+		bases.push(base);
+	} else {
+		for (let d = posix.dirname(from); d !== '.'; d = posix.dirname(d)) bases.push(d);
+		bases.push('.', 'src');
+	}
+	const found = (path: string) => [`${path}.py`, posix.join(path, '__init__.py')].find((f) => files.has(f));
+	for (const base of bases) {
+		const chain = (parts.length ? parts.map((_, i) => posix.join(base, ...parts.slice(0, i + 1))) : [base])
+			.map(found)
+			.reverse();
+		if (chain[0]) return chain.filter((f): f is string => !!f);
+		if (!exact && parts.length > 1 && chain.some(Boolean)) return chain.filter((f): f is string => !!f);
+	}
+	return [];
 }
 
 /** Every file under `dir`, as posix paths relative to `root`. */
@@ -145,6 +177,21 @@ export function buildGraph(root: string, template: Template): Graph {
 			if (hit?.file && hit.file !== file) named.add(hit.file);
 			else if (hit?.dir) folders.set(hit.dir, [...(folders.get(hit.dir) ?? []), file]);
 		}
+		if (file.endsWith('.py'))
+			for (const [, from, names, modules] of text.matchAll(PY_IMPORT)) {
+				const wanted =
+					from === undefined
+						? modules!.split(',').map((m) => m.trim().split(/\s+/)[0]!)
+						: [
+								from,
+								...names!.replace(/[()]/g, '').split(',').map((n) => {
+									const name = n.trim().split(/\s+/)[0]!;
+									return name && name !== '*' ? `${from}${from.endsWith('.') ? '' : '.'}${name}` : '';
+								})
+							];
+				for (const name of wanted.filter(Boolean))
+					for (const hit of resolveModule(file, name, files)) if (hit !== file) named.add(hit);
+			}
 		deps.set(file, [...named]);
 		for (const dep of named) importers.set(dep, [...(importers.get(dep) ?? []), file]);
 	}
@@ -153,7 +200,8 @@ export function buildGraph(root: string, template: Template): Graph {
 		deps,
 		importers,
 		folders: [...folders],
-		resolve: (from, literal) => resolveLiteral(from, literal, files, dirs, alias)
+		resolve: (from, literal) => resolveLiteral(from, literal, files, dirs, alias),
+		module: (from, name, exact) => resolveModule(from, name, files, exact)
 	};
 }
 

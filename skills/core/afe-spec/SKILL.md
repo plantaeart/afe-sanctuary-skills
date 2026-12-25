@@ -2,7 +2,7 @@
 name: afe-spec
 description: Spec-first development method. Write or update the spec, get the user to validate it, then write tests carrying the spec codes, then the code; the spec changes in the same change as the behavior. Use when adding a feature, refactoring or fixing a bug, and whenever a spec, spec code, test code or specs folder is involved.
 license: MIT
-compatibility: The optional tool (scripts/spec.ts) runs on node 22.18+ (type stripping), no dependency; `impact` needs git.
+compatibility: The optional tool (scripts/spec.ts) runs on node 22.18+ (type stripping), no dependency; `impact` needs git. Symbol-level test selection also needs a python3 with tree-sitter that the project provides; without it selection is by whole file.
 ---
 
 # Spec-first development
@@ -29,7 +29,7 @@ First use: create `specs/`, copy `templates/spec-template.yaml` to `specs/spec-t
 | `next-test <KIND>` | the next free test code of a kind |
 | `show <code>` | a spec in full, plus a line per related spec |
 | `impact [path...] [--base <ref>]` | specs whose `refs` cover the paths (default: files changed in git since `--base`, default `HEAD`) |
-| `tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--base <ref>] [--json] [--run [--dry-run]]` | the tests a change needs, chosen by the project's own import graph and spec `refs` (default paths: files changed in git since `--base`, default `HEAD`). A file reached by most test files is a hub: only the files naming it run, plus high-risk tests (`--transitive` lifts that). With `runners` in the template it prints the runner commands under the plan, and `--run` runs them |
+| `tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--files] [--base <ref>] [--json] [--run [--dry-run]]` | the tests a change needs, chosen by the changed symbols (below), the project's own import graph and spec `refs` (default paths: files changed in git since `--base`, default `HEAD`); also names the specs covering the affected files and their `related` specs. A file reached by most test files is a hub: only the files naming it run, plus high-risk tests (`--transitive` lifts that). With `runners` in the template it prints the runner commands under the plan, and `--run` runs them |
 | `units [--codes <T-code,...>] [--files]` | JSON: for each test, the units it depends on, each with an `own` and a `closure` fingerprint and a role (`own` its file and spec, `use` what it uses, `ref` the spec refs, `related` the related specs' files and refs). A unit is an exported symbol (`src/a.ts#foo`) or a whole file. A change to `foo` changes the closure of what uses `foo`, and nothing else. The `afe-test-ledger` skill reads it to know which passed tests are stale |
 | `audit [--all] [--drift] [--strict]` | coverage and drift, never a gate unless `--strict`: code and docs no spec lists in `refs`, specs with too many rules, a ref that changed after its spec (needs git), test files with no code, near-duplicate test titles. Optional `audit` block of the template: `maxRules`, `sharedRefs`, `similarTitle`, `sourceRoots`, `sourceExts`, `ignoreSuffixes`, `docsDir` |
 | `context <spec\|test\|path>` | one page: the rules, where each is proved (`file:lines`, so a test is read alone), refs, related specs |
@@ -38,7 +38,17 @@ First use: create `specs/`, copy `templates/spec-template.yaml` to `specs/spec-t
 
 Symbols (`units`) use the project's own TypeScript compiler API (its `node_modules`, or the folder in `SPEC_TYPESCRIPT`; nothing is installed); without it, or with `--files`, every unit is a whole file. Limits: no scope analysis (a shadowed name counts as a use: more tests rerun, never fewer), a class is one unit, dynamic imports and lookups by string are not seen, packages are not versioned, svelte, vue and json files are whole-file units.
 
-Run `check` after each spec edit and `index` after each change. `tests` reads quoted import paths from `.ts .js .svelte .vue` files (set `select.extensions` for others); it sees no dynamic imports, so a file nothing reaches is reported as covered by typecheck and lint only.
+Run `check` after each spec edit and `index` after each change. `tests` reads quoted import paths from `.ts .js .svelte .vue .py` files and python import lines (set `select.extensions` for others); a module path built at run time is not seen, so a file nothing reaches is reported as covered by typecheck and lint only.
+
+### Selection by changed symbol
+
+`tests` compares each changed file with `--base`, finds the added, removed and edited declarations, imports and exports (comments and layout do not count), and keeps only the test files that reach one of them through imports and uses. `scripts/spec-parse.py` reads TypeScript, JavaScript, Python and the `<script>` of svelte files with tree-sitter. `--files` turns it off.
+
+**When tree-sitter is not installed** the plan says so and selects by whole file. You MUST then ask the user whether you may install it; never install it yourself. The project should provide it in its own dev environment (its nix flake, dev container, or a virtualenv from its dev requirements): a `python3` on `PATH` with `tree_sitter` (0.23+), `tree_sitter_typescript`, `tree_sitter_javascript` and `tree_sitter_python`.
+
+File-level selection still applies, with the reason in the plan, to: another language (json, css, vue), a file that does not parse, a path identical to `--base`, and no git revision. A change passes to every importer when it is in top-level code, side-effect imports, star exports, a decorated declaration or one nothing names. A dynamic import or quoted path marks the declaration that holds it.
+
+Limits: no scope analysis (more tests, never fewer); a class is one symbol; a whole `.svelte` file is one unit, so a component reaches everything that uses it, registries included. Not seen, as before: paths built at run time, pytest fixtures used without import (put `conftest.py` in `select.harness`). Also not seen: an effect hidden in an exported value's initializer (`export const x = register(...)`) on those who never name it; run `--files` when such a registration changed.
 
 ## What a spec is
 
