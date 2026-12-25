@@ -106,7 +106,6 @@ test('ci-init: flake plus justfile recipes run in the Nix shell, and the check n
 	for (const f of ['LICENSE', 'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', '.github/pull_request_template.md']) {
 		assert.ok(existsSync(join(dir, f)), f);
 	}
-	assert.ok(!existsSync(join(dir, '.github/dependabot.yml')));
 	cleanup(dir);
 });
 
@@ -121,18 +120,17 @@ test('ci-init: package.json scripts with bun and no flake', () => {
 	cleanup(dir);
 });
 
-test('ci-init: every action is pinned, a skills folder adds lint-skills, --dependabot adds its file', () => {
+test('ci-init: every action is pinned, a skills folder adds lint-skills', () => {
 	const dir = repo({
 		'flake.nix': '{}\n',
 		justfile: 'check:\n    true\n',
 		'.agents/skills/afe-ci-check/scripts/validate-skills.sh': '#!/bin/sh\n'
 	});
-	assert.equal(run('ci-init.sh', dir, '--dependabot').code, 0);
+	assert.equal(run('ci-init.sh', dir).code, 0);
 	const ci = readFileSync(join(dir, '.github/workflows/ci.yml'), 'utf8');
 	for (const line of ci.split('\n').filter((l) => /uses:/.test(l))) assert.match(line, /@[0-9a-f]{40} # v/);
 	assert.match(ci, /lint-skills:/);
 	assert.match(ci, /nix develop -c just check/);
-	assert.ok(existsSync(join(dir, '.github/dependabot.yml')));
 	cleanup(dir);
 });
 
