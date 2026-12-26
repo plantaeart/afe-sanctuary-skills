@@ -124,9 +124,12 @@ const HTML_RULES: Patterns = [
 	...JS_RULES
 ];
 
+/** Files without a script extension that a shell runs: direnv and nix evaluate theirs on entering the folder. */
+const SHELL_FILES = new Set(['justfile', '.envrc', 'flake.nix']);
+
 /** The script language of a file, by its name; null: not a script. */
 function languageOf(file: string): string | null {
-	if (basename(file).toLowerCase() === 'justfile') return 'sh';
+	if (SHELL_FILES.has(basename(file).toLowerCase())) return 'sh';
 	const ext = extname(file).slice(1).toLowerCase();
 	return SCRIPTS.has(ext) ? ext : null;
 }
