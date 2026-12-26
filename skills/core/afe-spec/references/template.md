@@ -52,6 +52,38 @@ A kind names its runner (`runner: unit`). `{pattern}` is a regex over the select
 
 `spec.ts tests` prints the commands under the plan; `--run` runs them (`--dry-run` only prints them). Output lines are prefixed with `[runner:group]`, a group stops at its first failure, and the exit code is the first non-zero one.
 
+### Cargo
+
+`cargo test` reads a path argument as a test name filter, so the files a plan appends would run **zero tests and exit 0**. Point the runner at a small wrapper kept in the project:
+
+```yaml
+testCode:
+  kinds:
+    UNIT: { description: cargo integration tests, roots: [tests], suffix: .rs, style: name, runner: unit }
+runners:
+  unit:
+    command: [bash, scripts/spec-cargo.sh]
+    byCode: [--, "{pattern}"]
+select:
+  full: [src, Cargo.toml, Cargo.lock]   # `use` lines are not followed: a source change runs every test
+```
+
+```bash
+#!/usr/bin/env bash
+# scripts/spec-cargo.sh [tests/<name>.rs ...] [-- <code pattern>]: no test run is a failure.
+set -euo pipefail
+targets=() filters=()
+while [ $# -gt 0 ] && [ "$1" != -- ]; do targets+=(--test "$(basename "$1" .rs)"); shift; done
+if [ $# -gt 1 ]; then
+  for code in $(grep -oE 'T-[A-Z]+-[0-9]+' <<<"$2"); do code=${code//-/_}; filters+=("test_${code,,}_"); done
+fi
+out=$(cargo test "${targets[@]}" -- "${filters[@]}" 2>&1) || { echo "$out"; exit 1; }
+echo "$out" | grep -E '^(test |running|test result)'
+grep -qE '^running [1-9]' <<<"$out" || { echo "FAIL: no test ran"; exit 1; }
+```
+
+A test is named `fn test_t_unit_001_what_it_proves`. `afe-test-ledger` does not read `select.full`, so with Cargo it can call a stale test clean: do not rely on it there.
+
 ## `sections`: `kind: keys`
 
 A `keys` section is a list whose items start with a backticked key. With `source: [command, args]` (run from the project root, printing one valid key per line, run once per check and only if a spec has the section) an item whose key is not printed is `key-unknown`. Use it for anything a project keeps as a closed list: message keys, error codes, permissions.
