@@ -23,6 +23,7 @@ gif_lost() { fresh; tmux_start "$S" myapp; rec_start; frame 1; await "never show
 // A fake tmux: logs every call; capture-pane prints $FAKE_SCREEN.
 const TMUX = `#!/bin/sh
 echo "tmux $*" >> "$SHIM_LOG"
+echo "NO_COLOR=\${NO_COLOR-unset}" >> "$SHIM_LOG"
 case "$1" in capture-pane) cat "$FAKE_SCREEN" ;; esac
 exit 0
 `;
@@ -87,6 +88,15 @@ test('a shot starts the app in a pane of the configured size, renders the screen
 	assert.match(r.log, /render \S+ \S+home\.png --from Welcome --title demo/);
 	assert.match(r.log, /tmux kill-session/);
 	assert.ok(!existsSync(`/tmp/tui-sandbox-${process.pid}`));
+	done(p);
+});
+
+test('NO_COLOR of the calling shell does not reach the pictured app', () => {
+	const p = project();
+	const r = run(p, ['home'], { NO_COLOR: '1' });
+	assert.equal(r.code, 0, r.out);
+	assert.match(r.log, /NO_COLOR=unset/);
+	assert.doesNotMatch(r.log, /NO_COLOR=1/);
 	done(p);
 });
 
