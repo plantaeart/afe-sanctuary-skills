@@ -16,7 +16,7 @@ Top level: `specCode`, `types`, `statuses`, `testCode`, `runners`, `risk`, `sect
 
 ## `select`: how `tests` picks tests for a change
 
-Every key is optional. The default is the import graph plus the specs' `refs`.
+Every key is optional. The default is the import graph plus the specs' `refs`; with a base revision the graph is followed by changed symbol (SKILL.md, "Selection by changed symbol"), and `hub` counts the test files that reach those symbols.
 
 | Key | Meaning |
 | --- | --- |

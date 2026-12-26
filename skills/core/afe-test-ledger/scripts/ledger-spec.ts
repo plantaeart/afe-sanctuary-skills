@@ -39,7 +39,7 @@ function call<T>(root: string, args: string[]): T {
 	return JSON.parse(out.stdout) as T;
 }
 
-export const plan = (root: string, paths: string[]) => call<PlanReport>(root, ['tests', '--json', ...paths]);
+export const plan = (root: string, paths: string[]) => call<PlanReport>(root, ['tests', '--json', '--files', ...paths]);
 export const codes = (root: string) => call<CodeDef[]>(root, ['codes']);
 export const units = (root: string, ids: string[], files: boolean) =>
 	call<UnitsReport>(root, ['units', '--codes', ids.join(','), ...(files ? ['--files'] : [])]);

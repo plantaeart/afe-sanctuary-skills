@@ -11,10 +11,14 @@
     {
       devShells = forAllSystems (pkgs: {
         default = pkgs.mkShell {
-          packages = [ pkgs.nodejs_26 pkgs.typescript_5 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor pkgs.gh ]
+          packages = [ pkgs.nodejs_26 pkgs.typescript_5 pkgs.uv pkgs.just pkgs.shellcheck pkgs.gitleaks pkgs.zizmor pkgs.gh
+            # One python: tree-sitter for afe-spec's symbol tests (a project brings its own), pillow for the desktop driver
+            (pkgs.python3.withPackages (py:
+              [ py.tree-sitter py.tree-sitter-python py.tree-sitter-javascript py.tree-sitter-typescript ]
+              ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ py.pillow ])) ]
             # The desktop driver of afe-screenshots, and foot as the window its test pictures
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-              pkgs.bubblewrap pkgs.sway pkgs.grim pkgs.wtype pkgs.foot (pkgs.python3.withPackages (py: [ py.pillow ]))
+              pkgs.bubblewrap pkgs.sway pkgs.grim pkgs.wtype pkgs.foot
               (pkgs.tesseract.override { enableLanguages = [ "eng" ]; })
             ];
           SHOTS_LIBWAYLAND = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isLinux "${pkgs.wayland}/lib/libwayland-client.so.0";

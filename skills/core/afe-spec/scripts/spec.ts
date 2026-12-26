@@ -31,9 +31,10 @@ const USAGE = `usage: node spec.ts [--root <project>] <command>
   show <code>              a spec in full, plus a line per related spec
   impact [path...] [--base <ref>]
                            specs whose refs cover the paths (default: files changed in git since <ref>, default HEAD)
-  tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--base <ref>] [--json] [--run [--dry-run]]
-                           the tests a change needs: test files that reach the paths through imports, then the tests of
-                           the specs covering them (default paths: files changed in git); lists, never runs
+  tests [path...] [--all] [--tier <risk>] [--kind <K,K>] [--transitive] [--whole] [--files] [--base <ref>] [--json] [--run [--dry-run]]
+                           the tests a change needs: test files that reach the changed symbols (compared with <ref>,
+                           default HEAD; whole files with --files or without tree-sitter), then the tests of the specs
+                           covering the paths (default paths: files changed in git); lists, never runs
   context <spec|test|path> one page: the rules, where each is proved (file:lines), refs, related specs
   codes                    JSON: every test code a test file defines, with its file, kind and whether it is skipped
   units [--codes <T-code,T-code>] [--files]
@@ -121,6 +122,8 @@ export function main(argv: string[]): number | Promise<number> {
 				const all = flag('--all');
 				const transitive = flag('--transitive');
 				const whole = flag('--whole');
+				// whole-file reach: the ledger's scope, whose dirtiness is tracked by `units`
+				const files = flag('--files');
 				const tier = option('--tier');
 				const kinds = option('--kind')?.split(',');
 				const base = option('--base');
@@ -133,7 +136,8 @@ export function main(argv: string[]): number | Promise<number> {
 					tier,
 					kinds,
 					transitive,
-					whole
+					whole,
+					base: files ? undefined : (base ?? 'HEAD')
 				});
 				if (doRun) {
 					const commands = runPlan(project, plan);

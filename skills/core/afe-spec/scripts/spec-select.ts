@@ -2,6 +2,8 @@
 // Which tests a change needs: the test files that reach the changed files through imports, then the tests of the specs
 // that list those files in `refs`, then what the project's `select` rules add (app entry points, harness files, hubs
 // of data). It lists tests, it never runs them: `tests --run` does that from the template's `runners`.
+// With a base revision, "reach" follows the changed symbols only (spec-changes.ts).
+import { symbolReach } from './spec-changes.ts';
 import { namedTests, type Project, type Template } from './spec-core.ts';
 import { buildGraph, reaching, under, type Graph } from './spec-graph.ts';
 
@@ -33,6 +35,8 @@ export interface SelectOptions {
 	transitive?: boolean;
 	/** Run the whole files that hold the chosen tests, not only the tests chosen by code. */
 	whole?: boolean;
+	/** Git revision the changed files are compared with, to follow changed symbols only; none = whole files. */
+	base?: string;
 }
 
 const DEFAULTS = { hub: 0.25, hubTier: 'high' };
@@ -127,16 +131,23 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 				notes.push(`the harness of ${kind} changed: every ${kind} test runs`);
 				for (const f of testFiles) if (kindOfFile(template, f) === kind) whole.add(f);
 			}
+		const symbols = opts.base ? symbolReach(root, g, opts.paths, opts.base) : undefined;
+		notes.push(...(symbols?.notes ?? []));
+		const affected = new Set<string>();
 		for (const path of opts.paths) {
 			const entry = (rules.shell?.paths ?? []).some((r) => under(path, r));
 			if (entry) addShell(`${path} is an app entry point`);
 			const exists = g.files.has(path);
-			let reach = exists ? [...reaching(g, [path])].filter(runnable) : [];
+			const bySymbol = symbols?.reach.get(path);
+			if (bySymbol) notes.push(bySymbol.note);
+			const all = exists ? (bySymbol?.files ?? reaching(g, [path])) : new Set([path]);
+			for (const f of all) affected.add(f);
+			let reach = exists ? [...all].filter(runnable) : [];
 			if (!opts.transitive && reach.length > hubShare * testFiles.length) {
 				// A hub is reached by too many test files to run them all: the files that name it, and the tests of the
 				// hub's tier and above among the ones that reach it through others.
 				const wide = new Set(reach);
-				reach = [...reaching(g, [path], true)].filter(runnable);
+				reach = [...reaching(g, [path], true)].filter((f) => runnable(f) && wide.has(f));
 				const named = new Set(reach);
 				const limit = hubLimitOf(path);
 				const kept = tests.filter(
@@ -159,6 +170,13 @@ export function selectTests(project: Project, opts: SelectOptions, graph?: Graph
 				else notes.push(`  no test or spec reaches ${path}: only typecheck and lint cover it`);
 			}
 		}
+		const covering = new Set([...affected].flatMap((f) => liveSpecsCovering(project, f)));
+		const specs = [...covering].map((s) => s.fm!.code).sort();
+		const related = [...new Set([...covering].flatMap((s) => s.fm!.related))].filter((c) => !specs.includes(c)).sort();
+		if (specs.length)
+			notes.push(
+				`ripple: specs covering affected files: ${specs.join(' ')}${related.length ? `; related: ${related.join(' ')}` : ''}`
+			);
 	}
 
 	const inTier = (code: string) => (rank.get(code) ?? none) <= tier;

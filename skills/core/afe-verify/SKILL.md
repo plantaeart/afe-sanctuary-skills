@@ -53,6 +53,8 @@ Never: the whole suite after each edit, the full gate after a partial fix, the w
 
 With specs and test codes (`afe-spec`), `afe-test-ledger` remembers what passed: it lists the failed and stale tests to rerun in rungs 1 and 2, skips the ones that passed and did not change, and exits 0 when every test in scope is done. Use it when a branch has many changes.
 
+With `afe-spec`, that selection is `spec.ts tests`: it runs only what reaches the symbols you changed, using tree-sitter. When its plan says tree-sitter is not installed, it fell back to whole files: you MUST ask the user whether you may install it (the project should provide it in its own dev environment, as `afe-spec` describes); never install it yourself.
+
 **The project picks the tests, not you.** "The tests related to my change", chosen by hand, is not rung 1: it misses the tests that name what you touched without importing it (a count, a list of modules, a registry) and the lint of files you did not think of. Rung 1 is the project's own selection command (changed files to tests); with none, run the whole unit suite once before handing over. A change that adds an item to a shared list, registry or enum is the classic miss: run the tests that name that list.
 
 **Rung 3 is not optional before a push or a PR.** CI runs the whole gate, so the full gate must have passed on the final tree (a project's gate often caches passes per step: use that). "I ran the related tests" is not a reason to skip it. If you really cannot run it, say so before pushing, not after CI is red.
