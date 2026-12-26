@@ -83,8 +83,9 @@ done
 hdr "CI and tests"
 ci=$(find .github/workflows .gitlab-ci.yml Jenkinsfile azure-pipelines.yml .circleci -maxdepth 1 -type f 2>/dev/null | sort || true)
 if [ -n "$ci" ]; then printf '%s\n' "$ci" | sed 's/^/- CI: /'; else echo "- CI: none found"; fi
-tests=$(find . \( -name node_modules -o -name .git -o -name target -o -name dist -o -name build -o -name .venv \) -prune -o -type f \
-  \( -name '*.test.*' -o -name '*.spec.*' -o -name 'test_*.py' -o -name '*_test.go' -o -name '*_test.py' -o -name '*Test.java' \) -print 2>/dev/null | wc -l || true)
+# Installed skills ship their own tests; they are not the project's.
+tests=$(find . \( -name node_modules -o -name .git -o -name target -o -name dist -o -name build -o -name .venv -o -name .agents -o -name .claude \) -prune -o -type f \
+  \( -name '*.test.*' -o -name '*.spec.*' -o -name 'test_*.py' -o -name '*_test.go' -o -name '*_test.py' -o -name '*Test.java' -o -path '*/tests/*.rs' \) -print 2>/dev/null | wc -l || true)
 echo "- test files: $tests"
 
 hdr "Git"

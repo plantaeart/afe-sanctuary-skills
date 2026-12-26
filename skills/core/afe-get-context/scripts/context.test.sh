@@ -57,5 +57,13 @@ has "the footer is printed" "WORKFLOW-MARKER: analyse, plan, stop."
 has "with its own heading" "## Workflow"
 case "$out" in *"WORKFLOW-MARKER: analyse, plan, stop." | *"WORKFLOW-MARKER: analyse, plan, stop."$'\n') ;; *) echo "FAIL: the footer is not last" >&2; fails=$((fails + 1)) ;; esac
 
+# --- test files: Rust integration tests count, the tests of installed skills do not
+mkdir -p tests .agents/skills/x/scripts .claude/skills/y
+: >tests/app.rs
+: >.agents/skills/x/scripts/x.test.sh
+: >.claude/skills/y/y.test.ts
+run
+has "only the project's tests are counted" "test files: 1"
+
 [ "$fails" -eq 0 ] || { echo "context.test.sh: $fails failure(s)" >&2; exit 1; }
 echo "PASS context.sh"
