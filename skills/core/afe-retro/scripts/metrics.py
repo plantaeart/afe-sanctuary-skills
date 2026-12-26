@@ -15,7 +15,8 @@ from datetime import datetime
 # Bash command categories, first match wins. Keep the names stable: the ledger compares sessions by them.
 _BASH_RULES = [
     # Runs first: a command that tests and also reads a file is a run.
-    ("verify", r"\b(verify|check-all|ci)\b|\bmake (check|ci)\b"),
+    # A word inside a path (afe-verify/SKILL.md) names a file, it does not run a check.
+    ("verify", r"(?<![\w-])(verify|check-all|ci|gate)(?![\w/-])|\bmake (check|ci)\b"),
     ("e2e", r"e2e|playwright|cypress"),
     ("unit-tests", r"vitest|jest|pytest|cargo test|go test|npm (run )?test|bun test|node --test"),
     ("typecheck", r"typecheck|svelte-check|\btsc\b|mypy|pyright"),
