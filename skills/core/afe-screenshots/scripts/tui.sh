@@ -40,6 +40,8 @@ fresh() { reset_sandbox; }
 # shellcheck disable=SC1090 # the project's own scenes
 . "$CONFIG"
 
+unset NO_COLOR # agent shells set it, and the pictures would lose every colour
+
 ALL="$(declare -F | sed -n "s/^declare -f ${mode}_//p")"
 [ -n "$ALL" ] || { echo "$CONFIG defines no ${mode}_<name> function" >&2; exit 2; }
 if [ "$list" -eq 1 ]; then echo "$ALL" | tr '_' '-'; exit 0; fi
