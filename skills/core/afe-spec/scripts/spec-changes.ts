@@ -137,7 +137,7 @@ class Walk {
 		if (file.endsWith('.py') && name !== '*' && name !== '**') {
 			// `from pkg import mod` names a module
 			const sub = from.endsWith('.') ? `${from}${name}` : `${from}.${name}`;
-			if (this.graph.module(file, sub, true).length) [from, name, member] = [sub, '*', member];
+			if (this.graph.module(file, sub, true).length) [from, name] = [sub, '*'];
 		}
 		const state = this.states.get(this.targets(file, from)[0] ?? '');
 		if (!state) return false;
