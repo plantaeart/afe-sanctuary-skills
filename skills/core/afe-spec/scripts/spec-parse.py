@@ -274,14 +274,17 @@ def python_imports(f, node):
 
 def python(f, root):
     for node in root.named_children:
-        definition = node.child_by_field_name("definition") if node.type == "decorated_definition" else node
-        first = node.named_children[0] if node.named_children else None
+        definition = node.child_by_field_name("definition") or node  # only decorated_definition has the field
+        first = node.named_children[0] if node.named_children else node
+        left = None
+        if node.type == "expression_statement" and first.type == "assignment":
+            left = first.child_by_field_name("left")
         if definition.type in ("function_definition", "class_definition"):
             name = text(definition.child_by_field_name("name"))
             f.declare(name, node, decorated=node.type == "decorated_definition")
-        elif node.type == "expression_statement" and first.type == "assignment":
-            names = [text(n) for n in walk(first.child_by_field_name("left")) if n.type == "identifier"]
-            if first.child_by_field_name("left").type not in ("identifier", "pattern_list", "tuple_pattern"):
+        elif left is not None:
+            names = [text(n) for n in walk(left) if n.type == "identifier"]
+            if left.type not in ("identifier", "pattern_list", "tuple_pattern"):
                 f.declare(INIT, node)
                 continue
             for name in names:
