@@ -130,6 +130,7 @@ test('ci-init: every action is pinned, a skills folder adds lint-skills', () => 
 	const ci = readFileSync(join(dir, '.github/workflows/ci.yml'), 'utf8');
 	for (const line of ci.split('\n').filter((l) => /uses:/.test(l))) assert.match(line, /@[0-9a-f]{40} # v/);
 	assert.match(ci, /lint-skills:/);
+	assert.match(ci, /skill-check@\d+\.\d+\.\d+/); // the validator downloads nothing: CI installs it, pinned
 	assert.match(ci, /nix develop -c just check/);
 	cleanup(dir);
 });
