@@ -209,6 +209,9 @@ test('publish-plan: repo from origin, checks from the workflow, valid ruleset JS
 	);
 	assert.deepEqual(ruleset.rules.find((x) => x.type === 'pull_request').parameters.allowed_merge_methods, ['squash', 'rebase']);
 	assert.equal(ruleset.bypass_actors.length, 0);
+	// the last check only reads: it must not commit, push or throw away the user's work
+	assert.match(r.out, /gh api repos\/someone\/demo\/rules\/branches\/main/);
+	assert.doesNotMatch(r.out, /git (commit|push|reset)/);
 	cleanup(dir);
 });
 

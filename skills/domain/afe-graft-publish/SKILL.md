@@ -39,11 +39,11 @@ Licence, README, `assets/logo.svg` (a plain SVG up to 64 KB, the picture the AFE
 
 Only on the user's explicit go, and only after steps 1 to 3 are clean.
 
-`bash $S/publish-plan.sh` prints the numbered commands: visibility, repo settings (squash and rebase only, branches deleted on merge, no wiki), topics `afe-graft` and `afe`, a read-only Actions token, security features (secret scanning, push protection, alerts, private reports), the `Main protection` ruleset (no deletion, no force-push, pull request with resolved threads, required checks = the job names of the workflows, branch up to date), and a check that a direct push is rejected.
+`bash $S/publish-plan.sh` prints the numbered commands: visibility, repo settings (squash and rebase only, branches deleted on merge, no wiki), topics `afe-graft` and `afe`, a read-only Actions token, security features (secret scanning, push protection, alerts, private reports), the `Main protection` ruleset (no deletion, no force-push, pull request with resolved threads, required checks = the job names of the workflows, branch up to date), and a read-only check of the rules in force on `main`.
 
 - Show each block and ask run or copy, one block at a time. State the consequence of block 1 first: it cannot be undone in effect.
 - The ruleset needs the repo to be public (or a paid plan). GitHub may answer "Repository has been locked" for a few seconds after the switch: retry.
-- Verify at the end: `gh api repos/<owner>/<repo>/rulesets` lists the rule, and a direct push to `main` is refused.
+- Verify at the end: `gh api repos/<owner>/<repo>/rules/branches/main` lists the four rule types. Never test the protection with a push: if the ruleset is missing, the test commit lands on `main`.
 - Topics `afe-graft` and `afe` are what the AFE Browse tab searches; a Graft without them never appears there.
 
 ## Back to private
