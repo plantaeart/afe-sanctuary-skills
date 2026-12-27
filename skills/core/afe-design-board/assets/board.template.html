@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+		<title>{{TITLE}}</title>
+		<style id="base">
+			/* Neutral tokens. A project theme (--theme) overrides them for the board and for every variant. */
+			:root {
+				color-scheme: light dark;
+				--bg: light-dark(#f4f4f5, #18181b);
+				--surface: light-dark(#ffffff, #232327);
+				--surface-2: light-dark(#e9e9ec, #2f2f35);
+				--border: light-dark(#d4d4d8, #52525b);
+				--fg: light-dark(#18181b, #e4e4e7);
+				--muted: light-dark(#52525b, #a1a1aa);
+				--accent: light-dark(#2563eb, #7aa7ff);
+				--accent-fg: light-dark(#ffffff, #10131a);
+				--success: light-dark(#1f7a5c, #6fd3b4);
+				--warning: light-dark(#8f5f0a, #e8b04a);
+				--danger: light-dark(#b3261e, #ff8a80);
+				--info: light-dark(#1f5fd6, #7ab0ff);
+				--font: system-ui, sans-serif;
+				--font-display: var(--font);
+				--mono: ui-monospace, Menlo, Consolas, monospace;
+			}
+		</style>
+		<style id="ui">
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: 0;
+				padding: 24px 24px 120px;
+				background: var(--bg);
+				color: var(--fg);
+				font: 15px/1.5 var(--font);
+			}
+			header {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 12px 20px;
+				align-items: center;
+				margin-bottom: 20px;
+			}
+			h1,
+			h2 {
+				font-family: var(--font-display);
+				margin: 0;
+			}
+			h1 {
+				font-size: 26px;
+				margin-right: auto;
+			}
+			h2 {
+				font-size: 20px;
+			}
+			button,
+			select,
+			textarea,
+			input[type='text'] {
+				font: inherit;
+				color: inherit;
+				background: var(--surface);
+				border: 1.5px solid var(--border);
+				border-radius: 8px;
+				padding: 6px 10px;
+			}
+			button {
+				cursor: pointer;
+			}
+			button[aria-pressed='true'] {
+				border-color: var(--accent);
+				color: var(--accent);
+				font-weight: 600;
+			}
+			:focus-visible {
+				outline: 3px solid var(--accent);
+				outline-offset: 2px;
+			}
+			input[type='checkbox'],
+			input[type='radio'] {
+				width: 18px;
+				height: 18px;
+				accent-color: var(--accent);
+				flex: none;
+			}
+			section {
+				background: var(--surface);
+				border: 2px solid var(--border);
+				border-radius: 14px;
+				padding: 16px;
+				margin-bottom: 24px;
+				display: grid;
+				gap: 12px;
+				grid-template-columns: minmax(0, 1fr);
+			}
+			section.on {
+				border-color: var(--accent);
+			}
+			.head {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 12px;
+				align-items: center;
+			}
+			.head label {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				cursor: pointer;
+				margin-left: auto;
+				font-weight: 600;
+			}
+			.frame {
+				overflow: auto;
+				border: 1.5px solid var(--border);
+				border-radius: 10px;
+				background: var(--bg);
+			}
+			iframe {
+				display: block;
+				width: 100%;
+				/* The reader's own screen: what must not scroll there is judged at its real height. */
+				height: clamp(640px, calc(100vh - 32px), 1000px);
+				background: var(--bg);
+				border: 0;
+				margin: 0 auto;
+			}
+			.elements {
+				display: grid;
+				grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+				gap: 8px;
+			}
+			.row {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				border: 1.5px solid var(--border);
+				border-radius: 8px;
+				padding: 6px 8px;
+			}
+			.row.on {
+				border-color: var(--accent);
+				background: color-mix(in srgb, var(--accent) 10%, transparent);
+			}
+			.row label {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				cursor: pointer;
+				flex: 1;
+				min-width: 0;
+			}
+			.row input[type='text'] {
+				width: 45%;
+				padding: 4px 8px;
+				background: transparent;
+			}
+			fieldset {
+				border: 1.5px solid var(--border);
+				border-radius: 10px;
+				padding: 10px 14px;
+				display: grid;
+				gap: 6px;
+				margin: 0;
+			}
+			legend {
+				font-weight: 600;
+				padding: 0 6px;
+			}
+			fieldset label {
+				display: flex;
+				gap: 8px;
+				align-items: center;
+				cursor: pointer;
+			}
+			textarea {
+				width: 100%;
+				min-height: 72px;
+				resize: vertical;
+			}
+			#bar {
+				position: fixed;
+				right: 20px;
+				bottom: 20px;
+				display: flex;
+				gap: 8px;
+				z-index: 10;
+			}
+			#bar button {
+				box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+				padding: 12px 18px;
+			}
+			#copy {
+				background: var(--accent);
+				border-color: var(--accent);
+				color: var(--accent-fg);
+				font-weight: 700;
+			}
+			#copy:disabled {
+				opacity: 0.5;
+				cursor: not-allowed;
+			}
+			#status {
+				position: fixed;
+				left: 24px;
+				bottom: 24px;
+				background: var(--fg);
+				color: var(--bg);
+				padding: 10px 16px;
+				border-radius: 8px;
+				opacity: 0;
+				pointer-events: none;
+			}
+			#status.show {
+				opacity: 1;
+			}
+			#fallback {
+				display: none;
+			}
+			#fallback.show {
+				display: block;
+				min-height: 180px;
+			}
+			@media (max-width: 600px) {
+				body {
+					padding: 12px 8px 120px;
+				}
+				section {
+					padding: 10px;
+				}
+			}
+		</style>
+	</head>
+	<body>
+		<header>
+			<h1 id="title"></h1>
+			<div id="modes" role="group" aria-label="Color mode"></div>
+			<label
+				>Width
+				<select id="width">
+					<option value="100%">Full</option>
+					<option value="820px">Tablet</option>
+					<option value="390px">Phone</option>
+				</select>
+			</label>
+			<button id="ticks" type="button" aria-pressed="true">Ticks on the designs</button>
+		</header>
+		<main id="main"></main>
+		<textarea id="fallback" readonly aria-label="Selection to copy by hand"></textarea>
+		<div id="bar">
+			<button id="clear" type="button">Clear</button>
+			<button id="copy" type="button" disabled>Copy (0)</button>
+		</div>
+		<div id="status" role="status" aria-live="polite"></div>
+		<script type="application/json" id="data">
+			{{DATA}}
+		</script>
+		<script>
+			(() => {
+				const data = JSON.parse(document.getElementById('data').textContent);
+				const base = document.getElementById('base').textContent;
+				const themeStyle = document.createElement('style');
+				themeStyle.textContent = data.theme;
+				document.head.insertBefore(themeStyle, document.getElementById('ui'));
+
+				const key = `design-board:${data.title}:${data.round}`;
+				const empty = () => ({ kept: {}, notes: {}, answers: {}, general: '' });
+				let state = empty();
+				try {
+					state = { ...state, ...JSON.parse(localStorage.getItem(key)) };
+				} catch {
+					// No storage (private window): ticks last as long as the page.
+				}
+				let mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+				let ticks = true;
+				const frames = [];
+
+				const el = (tag, props = {}, ...children) => {
+					const node = Object.assign(document.createElement(tag), props);
+					node.append(...children);
+					return node;
+				};
+
+				/* Runs inside each sandboxed frame: a tick on every element, reported to the board. */
+				function bridge() {
+					const boxes = new Map();
+					const style = document.createElement('style');
+					style.textContent =
+						'.bd-tick{position:absolute;bottom:4px;right:4px;z-index:2147483000;display:flex;padding:3px;border-radius:6px;background:var(--surface);border:1.5px solid var(--accent);cursor:pointer}' +
+						'.bd-tick input{width:16px;height:16px;margin:0;accent-color:var(--accent);cursor:pointer}' +
+						'[data-board-id].bd-kept{box-shadow:0 0 0 3px var(--accent)!important}' +
+						'[data-board-id].bd-hover{outline:3px dashed var(--accent)!important;outline-offset:2px}' +
+						'.bd-off .bd-tick{display:none}';
+					document.head.append(style);
+					for (const node of document.querySelectorAll('[data-board-id]')) {
+						const id = node.dataset.boardId;
+						if (getComputedStyle(node).position === 'static') node.style.position = 'relative';
+						const tick = document.createElement('label');
+						tick.className = 'bd-tick';
+						tick.title = `Keep: ${node.dataset.boardLabel || id}`;
+						const box = document.createElement('input');
+						box.type = 'checkbox';
+						box.setAttribute('aria-label', tick.title);
+						tick.append(box);
+						// A click on the tick must not also act on the element under it.
+						for (const type of ['click', 'keydown'])
+							tick.addEventListener(type, (e) => e.stopPropagation());
+						box.addEventListener('change', () =>
+							parent.postMessage({ board: 'toggle', id, on: box.checked }, '*')
+						);
+						node.append(tick);
+						boxes.set(id, { node, box });
+					}
+					addEventListener('message', ({ source, data }) => {
+						if (source !== parent || data?.board !== 'state') return;
+						document.documentElement.style.colorScheme = data.mode;
+						document.documentElement.classList.toggle('bd-off', !data.ticks);
+						for (const [id, { node, box }] of boxes) {
+							box.checked = data.kept.includes(id);
+							node.classList.toggle('bd-kept', box.checked && data.ticks);
+							node.classList.toggle('bd-hover', data.hover === id);
+						}
+					});
+					parent.postMessage({ board: 'ready' }, '*');
+				}
+
+				const srcdoc = (variant) =>
+					`<!doctype html><html><head><meta charset="utf-8"><style>${base}\n${data.theme}\n` +
+					`*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--font)}</style></head>` +
+					`<body>${variant.html}<script>(${bridge})()<\/script></body></html>`;
+
+				function send(frame, hover) {
+					const prefix = `${frame.variant.id}/`;
+					const kept = frame.variant.elements
+						.filter((e) => state.kept[prefix + e.id])
+						.map((e) => e.id);
+					frame.node.contentWindow?.postMessage({ board: 'state', kept, mode, ticks, hover }, '*');
+				}
+
+				function sync() {
+					try {
+						localStorage.setItem(key, JSON.stringify(state));
+					} catch {
+						// Same as above.
+					}
+					for (const node of document.querySelectorAll('[data-keep]')) {
+						const on = !!state.kept[node.dataset.keep];
+						node.checked = on;
+						node.closest(node.dataset.box).classList.toggle('on', on);
+					}
+					frames.forEach((f) => send(f));
+					const answered = Object.values(state.answers).filter((a) => a && a.length).length;
+					const notes =
+						Object.values(state.notes).filter((n) => n.trim()).length +
+						(state.general.trim() ? 1 : 0);
+					const total = Object.values(state.kept).filter(Boolean).length + answered + notes;
+					const copy = document.getElementById('copy');
+					copy.textContent = `Copy (${total})`;
+					copy.disabled = total === 0;
+				}
+
+				function keepBox(id, box) {
+					const input = el('input', { type: 'checkbox' });
+					input.dataset.keep = id;
+					input.dataset.box = box;
+					input.addEventListener('change', () => {
+						state.kept[id] = input.checked;
+						sync();
+					});
+					return input;
+				}
+
+				function noteField(id, label) {
+					const input = el('input', {
+						type: 'text',
+						placeholder: 'Note',
+						value: state.notes[id] || ''
+					});
+					input.setAttribute('aria-label', `Note for ${label}`);
+					input.addEventListener('input', () => {
+						state.notes[id] = input.value;
+						sync();
+					});
+					return input;
+				}
+
+				function variantSection(variant) {
+					const iframe = el('iframe', { title: variant.title });
+					iframe.setAttribute('sandbox', 'allow-scripts');
+					iframe.srcdoc = srcdoc(variant);
+					const frame = { variant, node: iframe };
+					frames.push(frame);
+					const rows = variant.elements.map((element) => {
+						const id = `${variant.id}/${element.id}`;
+						const row = el(
+							'div',
+							{ className: 'row' },
+							el('label', {}, keepBox(id, '.row'), element.label),
+							noteField(id, element.label)
+						);
+						row.addEventListener('mouseenter', () => send(frame, element.id));
+						row.addEventListener('mouseleave', () => send(frame));
+						return row;
+					});
+					const note = noteField(variant.id, variant.title);
+					return el(
+						'section',
+						{},
+						el(
+							'div',
+							{ className: 'head' },
+							el('h2', { textContent: variant.title }),
+							el('button', {
+								type: 'button',
+								textContent: 'Full screen',
+								onclick: () => iframe.requestFullscreen()
+							}),
+							el('label', {}, keepBox(variant.id, 'section'), 'Keep this direction'),
+							note
+						),
+						el('div', { className: 'frame' }, iframe),
+						el('div', { className: 'elements' }, ...rows)
+					);
+				}
+
+				function questionBlock(q) {
+					if (q.type === 'text') {
+						const area = el('textarea', { value: state.answers[q.id] || '' });
+						area.setAttribute('aria-label', q.text);
+						area.addEventListener('input', () => {
+							state.answers[q.id] = area.value;
+							sync();
+						});
+						return el('fieldset', {}, el('legend', { textContent: q.text }), area);
+					}
+					const options = q.options.map((option) => {
+						const input = el('input', {
+							type: q.type === 'one' ? 'radio' : 'checkbox',
+							name: q.id,
+							value: option
+						});
+						input.checked = [state.answers[q.id]].flat().includes(option);
+						input.addEventListener('change', () => {
+							const picked = [...input.closest('fieldset').querySelectorAll('input:checked')].map(
+								(i) => i.value
+							);
+							state.answers[q.id] = picked;
+							sync();
+						});
+						return el('label', {}, input, option);
+					});
+					return el('fieldset', {}, el('legend', { textContent: q.text }), ...options);
+				}
+
+				function render() {
+					const main = document.getElementById('main');
+					frames.length = 0;
+					main.replaceChildren(...data.variants.map(variantSection));
+					const general = el('textarea', { value: state.general });
+					general.setAttribute('aria-label', 'General note');
+					general.addEventListener('input', () => {
+						state.general = general.value;
+						sync();
+					});
+					main.append(
+						el(
+							'section',
+							{},
+							el('h2', { textContent: 'Questions' }),
+							...data.questions.map(questionBlock),
+							el('fieldset', {}, el('legend', { textContent: 'General note' }), general)
+						)
+					);
+					sync();
+				}
+
+				function payload() {
+					const line = (id, label) => {
+						const note = (state.notes[id] || '').replace(/\s+/g, ' ').trim();
+						return `- ${id}${label ? ` "${label}"` : ''}${note ? `: ${note}` : ''}`;
+					};
+					const items = data.variants.flatMap((v) => [
+						{ id: v.id, label: '' },
+						...v.elements.map((e) => ({ id: `${v.id}/${e.id}`, label: e.label }))
+					]);
+					const kept = items.filter((i) => state.kept[i.id]);
+					const noted = items.filter((i) => !state.kept[i.id] && (state.notes[i.id] || '').trim());
+					const answers = data.questions
+						.map((q) => [
+							q.id,
+							[state.answers[q.id] || []].flat().join(', ').replace(/\s+/g, ' ').trim()
+						])
+						.filter(([, a]) => a);
+					const lines = [
+						`Design board: ${data.title} · round ${data.round}`,
+						`Keep (${kept.length}):`
+					];
+					lines.push(...kept.map((i) => line(i.id, i.label)));
+					if (noted.length)
+						lines.push('Notes on what is not kept:', ...noted.map((i) => line(i.id, i.label)));
+					if (answers.length) lines.push('Answers:', ...answers.map(([id, a]) => `- ${id}: ${a}`));
+					if (state.general.trim()) lines.push(`General: ${state.general.trim()}`);
+					return lines.join('\n');
+				}
+
+				function say(text) {
+					const status = document.getElementById('status');
+					status.textContent = text;
+					status.className = 'show';
+					setTimeout(() => (status.className = ''), 2500);
+				}
+
+				addEventListener('message', ({ source, data: message }) => {
+					// Frames are sandboxed (origin "null"): the sender is known by its window, not its origin.
+					const frame = frames.find((f) => f.node.contentWindow === source);
+					if (!frame) return;
+					if (message?.board === 'ready') send(frame);
+					else if (
+						message?.board === 'toggle' &&
+						frame.variant.elements.some((e) => e.id === message.id)
+					) {
+						state.kept[`${frame.variant.id}/${message.id}`] = !!message.on;
+						sync();
+					}
+				});
+
+				document.getElementById('copy').addEventListener('click', async () => {
+					const text = payload();
+					const fallback = document.getElementById('fallback');
+					try {
+						await navigator.clipboard.writeText(text);
+						fallback.className = '';
+						say('Copied. Paste it in the chat.');
+					} catch {
+						fallback.value = text;
+						fallback.className = 'show';
+						fallback.select();
+						const ok = document.execCommand('copy');
+						say(
+							ok
+								? 'Copied. Paste it in the chat.'
+								: 'Copy failed: copy the text at the bottom of the page.'
+						);
+					}
+				});
+				document.getElementById('clear').addEventListener('click', () => {
+					if (!confirm('Clear every tick, note and answer of this round?')) return;
+					state = empty();
+					render();
+				});
+				document.getElementById('width').addEventListener('change', (e) => {
+					for (const f of frames) {
+						f.node.style.width = e.target.value;
+						f.node.style.height = e.target.value === '390px' ? '780px' : '';
+					}
+				});
+				document.getElementById('ticks').addEventListener('click', (e) => {
+					ticks = !ticks;
+					e.target.setAttribute('aria-pressed', String(ticks));
+					sync();
+				});
+				const modes = ['light', 'dark'].map((value) => {
+					const button = el('button', {
+						type: 'button',
+						textContent: value === 'light' ? 'Light' : 'Dark'
+					});
+					button.addEventListener('click', () => {
+						mode = value;
+						document.documentElement.style.colorScheme = mode;
+						modes.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+						sync();
+					});
+					button.setAttribute('aria-pressed', String(value === mode));
+					return button;
+				});
+				document.getElementById('modes').append(...modes);
+				document.documentElement.style.colorScheme = mode;
+				document.getElementById('title').textContent = `${data.title} · round ${data.round}`;
+				render();
+			})();
+		</script>
+	</body>
+</html>
