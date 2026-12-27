@@ -19,6 +19,7 @@ node='actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0'
 python='actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0'
 bun='oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0'
 skills_ref='git+https://github.com/agentskills/agentskills.git@69ef37e9424c0a7ea9dd2293b559e43ec8176379#subdirectory=skills-ref'
+skill_check='skill-check@1.2.0'
 
 have() { [ -e "$1" ]; }
 recipe() { have justfile && grep -qE "^$1([[:space:]][^:=]*)?:([^=]|\$)" justfile; }
@@ -125,10 +126,11 @@ EOF
         with:
           persist-credentials: false
 
-      # skills-ref is installed by commit; pipx and npx are on the runner.
+      # The validators are pinned here (the script downloads nothing); pipx and npm are on the runner.
       - name: Validate skills
         run: |
           pipx install "$skills_ref"
+          npm install --global "$skill_check" # guard-ok: writes a CI file
           bash .agents/skills/afe-ci-check/scripts/validate-skills.sh
 EOF
 	fi
