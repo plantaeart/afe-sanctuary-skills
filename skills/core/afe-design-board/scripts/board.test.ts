@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { request } from 'node:http'; // guard-ok: asks the test server on 127.0.0.1
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -96,6 +97,51 @@ test('problems are all reported: bad board.json fields, unusable variants, exter
 			`missing problem: ${part}\n${problems.join('\n')}`
 		);
 	assert.throws(() => build(work({ 'board.json': '{' })), /board\.json/);
+});
+
+test('a recommended answer must be one the question offers', () => {
+	const ask = (recommended: unknown, type = 'one') =>
+		loadBoard(
+			work({
+				'board.json': JSON.stringify({
+					title: 'Demo',
+					round: 1,
+					questions: [{ id: 'q', text: 't', type, options: ['A', 'B'], recommended }]
+				})
+			})
+		).problems;
+	assert.deepEqual(ask('B'), []);
+	assert.deepEqual(ask(['A', 'B'], 'many'), []);
+	assert.equal(ask('C').length, 1);
+	assert.equal(ask(['A']).length, 1);
+});
+
+test('only the served page can send answers, which are kept in the round folder', async () => {
+	const dir = work();
+	const got: string[] = [];
+	const { server, port, url } = await serve(dir, '', 0, (text) => got.push(text));
+	try {
+		const { token } = data(await (await fetch(url)).text()); // guard-ok: asks the test server on 127.0.0.1
+		assert.equal(data(build(dir)).token, '', 'a built file sends nothing');
+		const answers = `${url}answers`;
+		const body = 'Keep';
+		const guessed = { method: 'POST', headers: { 'x-board-token': 'guess' }, body };
+		assert.equal((await fetch(answers, guessed)).status, 403); // guard-ok: asks the test server on 127.0.0.1
+		assert.deepEqual(got, []);
+		const known = { method: 'POST', headers: { 'x-board-token': token }, body };
+		assert.equal((await fetch(answers, known)).status, 204); // guard-ok: asks the test server on 127.0.0.1
+		assert.deepEqual(got, ['Keep']);
+		assert.equal(readFileSync(join(dir, 'answers.md'), 'utf8'), 'Keep\n');
+		// Another name pointed at the loopback address reads nothing.
+		const { promise, resolve } = Promise.withResolvers<number | undefined>();
+		request({ host: '127.0.0.1', port, headers: { host: 'rebound.test' } }, (res) => {
+			res.resume();
+			resolve(res.statusCode);
+		}).end();
+		assert.equal(await promise, 403);
+	} finally {
+		server.close();
+	}
 });
 
 test('serve answers on the loopback address, shows an edit on reload and moves off a busy port', async () => {

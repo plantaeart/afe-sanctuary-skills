@@ -3,7 +3,7 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'" />
 		<title>{{TITLE}}</title>
 		<style id="base">
 			/* Neutral tokens. A project theme (--theme) overrides them for the board and for every variant. */
@@ -193,13 +193,15 @@
 				box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
 				padding: 12px 18px;
 			}
-			#copy {
+			#copy,
+			#send {
 				background: var(--accent);
 				border-color: var(--accent);
 				color: var(--accent-fg);
 				font-weight: 700;
 			}
-			#copy:disabled {
+			#copy:disabled,
+			#send:disabled {
 				opacity: 0.5;
 				cursor: not-allowed;
 			}
@@ -253,6 +255,7 @@
 		<div id="bar">
 			<button id="clear" type="button">Clear</button>
 			<button id="copy" type="button" disabled>Copy (0)</button>
+			<button id="send" type="button" hidden disabled>Send (0)</button>
 		</div>
 		<div id="status" role="status" aria-live="polite"></div>
 		<script type="application/json" id="data">
@@ -274,6 +277,10 @@
 				} catch {
 					// No storage (private window): ticks last as long as the page.
 				}
+				// What the agent recommends is preselected until the user answers.
+				for (const q of data.questions)
+					if (q.recommended !== undefined && !(q.id in state.answers))
+						state.answers[q.id] = q.type === 'text' ? q.recommended : [q.recommended].flat();
 				let mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 				let ticks = true;
 				const frames = [];
@@ -357,9 +364,14 @@
 						Object.values(state.notes).filter((n) => n.trim()).length +
 						(state.general.trim() ? 1 : 0);
 					const total = Object.values(state.kept).filter(Boolean).length + answered + notes;
-					const copy = document.getElementById('copy');
-					copy.textContent = `Copy (${total})`;
-					copy.disabled = total === 0;
+					for (const [id, label] of [
+						['copy', 'Copy'],
+						['send', 'Send']
+					]) {
+						const button = document.getElementById(id);
+						button.textContent = `${label} (${total})`;
+						button.disabled = total === 0;
+					}
 				}
 
 				function keepBox(id, box) {
@@ -450,7 +462,8 @@
 							state.answers[q.id] = picked;
 							sync();
 						});
-						return el('label', {}, input, option);
+						const mine = [q.recommended].flat().includes(option);
+						return el('label', {}, input, mine ? `${option} (recommended)` : option);
 					});
 					return el('fieldset', {}, el('legend', { textContent: q.text }), ...options);
 				}
@@ -544,6 +557,22 @@
 								? 'Copied. Paste it in the chat.'
 								: 'Copy failed: copy the text at the bottom of the page.'
 						);
+					}
+				});
+				// Only a served page has a server to send to.
+				const sendButton = document.getElementById('send');
+				sendButton.hidden = !data.token;
+				sendButton.addEventListener('click', async () => {
+					try {
+						const sent = await fetch('/answers', { // guard-ok: posts to the board's own loopback server
+							method: 'POST',
+							headers: { 'x-board-token': data.token },
+							body: payload()
+						});
+						if (!sent.ok) throw new Error(String(sent.status));
+						say('Sent to the agent.');
+					} catch {
+						say('Not sent: reload the page, or use Copy.');
 					}
 				});
 				document.getElementById('clear').addEventListener('click', () => {
