@@ -1,12 +1,12 @@
 ---
 name: afe-commit
-description: "Use when the user asks for a commit message, a commit, a branch or PR, or to ship a change, and only then; never on your own when work or a review is done. Reads all current changes (staged, unstaged, untracked), writes one line in `type: summary` style, then asks the user, for each git command, whether to run it or hand it over to copy."
+description: "Use when the user asks for a commit message, a commit, a branch or PR, or to ship a change, never on your own when work or a review is done; and before starting several features, refactors or fixes asked together, to ask how to lay them out (branch, one commit each, local test, rebased PR). Reads all current changes (staged, unstaged, untracked), writes one line in `type: summary` style, then asks the user, for each git command, whether to run it or hand it over to copy."
 license: MIT
 ---
 
 # One-line commit message
 
-Finishing a task is not a request to commit. Hand over the work, let the user verify, and act only when they ask for a message, a commit, a branch/PR or a release in this conversation.
+Finishing a task is not a request to commit. Hand over the work, let the user verify, and act only when they ask for a message, a commit, a branch/PR or a release in this conversation, or picked a layout under "Grouped work".
 
 ## 1. Read the whole change
 
@@ -81,9 +81,20 @@ project:
 
 An unknown key is refused. Use the project's own wrapper if it has one.
 
+## Grouped work: several changes asked together
+
+Features, refactors or fixes asked in one request. This section applies **before the first edit**, not at commit time.
+
+1. **Ask the layout**, with the other open questions: `New branch, one standalone commit per item, you test it locally, then a rebased PR` (recommended), `Current branch, no commit until you ask`, or what the user writes as a free answer. Follow their own layout as written.
+2. **One branch** (`<type>/<short-slug>`) for the whole group, then one item after the other.
+3. **One standalone commit per item**: its spec, tests, code and changelog line, green without the commits after it. The layout answer is the permission for these commits, and for nothing else.
+4. **All green**: run the project's full gate; `afe-verify` can prove the commits one by one.
+5. **Local test**: ask `Refresh my local app` (the project's own command; say that it restarts what they are running) or `I test it myself`. Wait for their verdict; a fix goes into the commit of its item.
+6. **PR, on their go**: rebase the branch on the base, open the PR, and merge with **rebase** (`gh pr merge --rebase`), never a squash, so each commit stays. Push, PR and merge are one question each.
+
 ## Never
 
-- Commit, push, tag or open a PR unprompted.
+- Commit, push, tag or open a PR unprompted (the one standing permission: the commits of the grouped-work layout the user picked).
 - `--no-verify`, `--amend`, `reset --hard`, force-push or rebase on shared branches without being asked.
 - Commit another repository (a sibling project) with a tool that commits "the session's changes": such a tool follows the directory the session started in, not one a script changed to. Run `git -C <dir> ...`, show that line, and check `git -C <dir> log -1` after.
 - Stage secrets: check `.env`, tokens, key files and large binaries are not in `git status` before committing.
