@@ -100,6 +100,16 @@ Steps (all flows):
 
 **Spec an existing area (no spec yet)**: read code, docs and tests, write what the software really does, tag the tests that prove it; mark `implemented` only if every named test exists.
 
+## Several changes at once
+
+When the user asks for several standalone commits in one request, the STOP above happens once, for all of them:
+
+1. Write the spec of every change first, with its planned test codes (reserve them all in one pass, so two changes never take the same code), and show them together for one acceptance.
+2. Then work to the end without check-ins: one commit after the other, each with its spec, tests and code. Commit only when the user asked for commits.
+3. Report once, when every commit is done and green. `afe-verify` has a script that proves the commits of a branch one by one, if it is installed.
+
+Cherry-picking or rebasing such commits conflicts on the generated indexes. Put `specs/INDEX.md merge=union` and `specs/TESTS.md merge=union` in the project's `.gitattributes`, then run `index` after the merge: it rebuilds both, and `check` refuses a stale one.
+
 ## Fast loop
 
 - Run the project's spec check after **each** spec edit, not once at the end (over-long summary, reused test code, ref to a file not created yet all fail late).
