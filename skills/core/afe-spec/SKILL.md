@@ -104,6 +104,8 @@ Steps (all flows):
 
 When the user asks for several standalone commits in one request, the STOP above happens once, for all of them:
 
+First ask how to lay the work out (branch, one commit per item, local test, PR): skill `afe-commit`, "Grouped work", if installed.
+
 1. Write the spec of every change first, with its planned test codes (reserve them all in one pass, so two changes never take the same code), and show them together for one acceptance.
 2. Then work to the end without check-ins: one commit after the other, each with its spec, tests and code. Commit only when the user asked for commits.
 3. Report once, when every commit is done and green. `afe-verify` has a script that proves the commits of a branch one by one, if it is installed.

@@ -45,6 +45,7 @@ The snapshot lists installed skills. Before writing your own helper, check wheth
 | Vague or open-ended request | settle the spec first (a grilling or planning skill, if installed) |
 | Writing or fixing tests | `afe-testing` |
 | Before handing over | `afe-verify`, `afe-ci-check` |
+| Several changes asked at once | `afe-commit` ("Grouped work": ask the layout before the first edit) |
 | Commit message or commit | `afe-commit` |
 | Version bump, changelog | `afe-version` |
 | Branch, PR, tag, publish | `afe-release` |

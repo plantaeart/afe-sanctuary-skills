@@ -7,6 +7,7 @@ A starting list of working rules, taken from projects where an agent does most o
 - **Analysis, grill, plan, approval, then code.** Read the code and find the cause first. Ask the owner about what is still open (the question tool, a batch of questions with 2-5 options each, the recommended one first). Write the plan down. No edit, no commit before the owner approved it. Smaller or "lite" modes do not skip this gate.
 - **Spec first, when the project has specs** (skill `afe-spec`): a behavior change starts with its spec; show it in full and stop until the owner accepts it; tests and code come after.
 - **Test first**: the failing test, seen failing for the expected reason, then the code (skill `afe-testing`).
+- **Grouped work** (several features, refactors or fixes in one request): before the first edit, ask how to lay it out (new branch with one standalone commit per item, or what the owner writes), then let them test locally, then a PR merged by rebase (skill `afe-commit`, "Grouped work").
 - **A todo list** for any work of three steps or more; each task is marked done the turn it finishes, and a phase is done only when its checks are green.
 
 ## Handing over
