@@ -65,6 +65,16 @@ With `afe-spec`, that selection is `spec.ts tests`: it runs only what reaches th
 - A failing e2e step can cost its whole retry budget (tries times the test timeout). If `CI` is set in your shell (agent shells often set it), a runner config keyed on `CI` turns on retries and long timeouts on your machine: key it on the CI provider's own variable, or set `env: { CI: '' }` on the local steps. Give browser tests an action timeout so a click that cannot happen (a dialog in the way) fails in seconds, not after the whole test timeout.
 - `--changed` selects the tests that reach a changed file, directly or through an import: after a change to a shared file it is most of the suite. Say so before starting it.
 
+## Several standalone commits
+
+When a branch holds several commits that must each stand alone, do not run the full gate on every one. `scripts/gate-commits.sh` checks each commit of `<base>..HEAD` in a separate checkout with the slow steps left out, then runs the full gate on the last one:
+
+```bash
+GATE_SETUP='<install command>' bash scripts/gate-commits.sh [--base <ref>] --skip <slow steps>
+```
+
+It prints one `[i/n] quick PASS|FAIL <sha> <subject>` line per commit with the time left, then `GATE-COMMITS PASS` or `FAIL`; run it in the background and watch for `quick (PASS|FAIL)|GATE-COMMITS`. Say in the report that the earlier commits are not proved by the skipped steps. If the user wants each commit fully proved, run the gate on each instead.
+
 ## 4. On FAIL
 
 - Read the first failure, not the last: later errors are often cascades. The gate prints it with its log path.
