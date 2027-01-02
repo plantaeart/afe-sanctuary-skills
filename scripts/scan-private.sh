@@ -16,7 +16,7 @@ while IFS= read -r -d '' f; do
 		printf '%s\n' "$hits" | sed 's/^/  /' >&2
 		status=1
 	fi
-done < <(find . -type f -not -path './.git/*' -not -path './.direnv/*' -not -path './node_modules/*' \
+done < <(find . -type f -not -path './.git' -not -path './.git/*' -not -path './.direnv/*' -not -path './node_modules/*' \
 	-not -path './scripts/private-patterns.txt' -print0)
 
 [ "$status" -eq 0 ] && echo "scan-private: OK"

@@ -30,6 +30,7 @@ A skill that names another skill needs it. Install the whole bundle. When a skil
 | Maintain the sanctuary | `afe-sanctuary-skill-maintain`, `afe-sanctuary-skill-update` | `--skill afe-sanctuary-skill-maintain --skill afe-sanctuary-skill-update` |
 | Godot | the `afe-godot-*` skills (new, spec, testing, verify, art, commit, version, delegation-plan) and `afe-spec` (the tool `afe-godot-spec` runs) | `--skill afe-spec --skill afe-godot-new` and what it names |
 | Graft | `afe-graft-publish`, `afe-ci-check`, `afe-commit`, `afe-release`, `afe-logo-creator` | `--skill afe-graft-publish` and what it names |
+| App testing | `afe-gpui-testing` (with `afe-testing`, its workflow), `afe-android-testing` for a phone app | `--skill afe-gpui-testing --skill afe-android-testing --skill afe-testing` |
 
 `afe-get-context` points at the Ship bundle. The other skills stand alone.
 
